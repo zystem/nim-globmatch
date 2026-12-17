@@ -57,6 +57,8 @@ jobs:
         with:
           nim-version: stable
           repo-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Install the PCRE library that nimalyzer loads
+        run: sudo apt-get install -y --no-install-recommends libpcre3
       - name: Install nimalyzer
         run: nimble install -y nimalyzer@0.12.2
       - name: Static analysis

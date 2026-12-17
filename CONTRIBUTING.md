@@ -19,7 +19,7 @@ Thank you for helping. Bugs and ideas go to the issue tracker: <https://github.c
 
 ## Coding standard
 
-- Nim's own style, checked by the compiler: `--styleCheck:error` and `--warningAsError:on` are set in `nim.cfg`, so a warning or a style error fails the build.
+- Nim's own style, checked by the compiler: `--styleCheck:error` is set in `nim.cfg`, and `nimble test` turns the warnings Deprecated, UnusedImport, ProveInit, UnsafeDefault, UnsafeSetLen and CaseTransition into errors (the compiler has no "all warnings" switch: the list is in `globmatch.nimble`), so these warnings and a style error fail the build.
 - Every declaration has a `##` documentation comment (nimalyzer rule `hasDoc all`), and the other rules in `nimalyzer.cfg` hold. A finding is mended in the code, not switched off.
 - The matcher stays linear: time is tokens times length. No recursion over the pattern, no backtracking.
 - No C library, no new dependency.
