@@ -6,6 +6,9 @@ Each release lists the vulnerabilities it fixes that were publicly known. None s
 
 ## [Unreleased]
 
+### Added
+- Governance, code of conduct, roadmap, architecture and security pages; line coverage check (`tools/coverage.py`, 80% minimum) in CI.
+
 ## [0.1.0] - 2026-12-17
 
 First release.

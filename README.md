@@ -1,5 +1,7 @@
 # globmatch
 
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18313/badge)](https://www.bestpractices.dev/projects/18313)
+
 A glob pattern matcher for Nim, written in plain Nim: `**`, `{a,b}`, character classes, UTF-8, and a time that never explodes.
 
 ## When to use it, and when not
@@ -96,6 +98,10 @@ Rules:
 
 A pattern that cannot be used raises `GlobError` (a `ValueError`): an empty range such as `[z-a]`, an unknown class such as `[[:nope:]]`, or a `{a,b}` that expands to more than 1024 patterns (`maxAlternatives`). A pattern that is merely odd, such as `[abc`, is not an error.
 
+## Install and dependencies
+
+The package is installed with `nimble install` (above) or by adding `requires "https://github.com/zystem/nim-globmatch"` to a `.nimble` file. It has one requirement, in [globmatch.nimble](globmatch.nimble): `nim >= 1.6.0`. It has no other dependency and nothing of its own is copied in. There is nothing to configure: no build variable and no install prefix.
+
 ## Time
 
 `{a,b}` is expanded when the pattern is compiled (at most 1024 results). Each result is matched with a table over the input, so the time is the number of tokens times the length of the input. It does not depend on how many wildcards there are. The tests include `a*a*...*b` against 5000 `a`, and 200 times `**/` followed by `x` against 2000 segments; both take well under a second.
@@ -129,6 +135,8 @@ It starts from the seeds in [tests/fuzz/corpus](tests/fuzz/corpus) and the saved
 The first run (2026-12-17) found a real fault within seconds: a string that ends in a UTF-8 sequence cut short made the matcher read past the end. It is mended (a strict decoder: a byte that does not start a well-formed sequence is a character of its own) and has regression tests. After the fix: 363888 runs in 121 s, no crash. CI ([fuzz.yml](.github/workflows/fuzz.yml)) fuzzes 120 s on every pull request (it passed on pull requests 4 and 5) and 3 hours every week (the weekly run has not run yet: not run). Not run: OSS-Fuzz or ClusterFuzzLite, other systems.
 
 ## Contributing, changes, security
+
+Documents: [architecture](docs/architecture.md) (how it works, explanation), [security](docs/security.md) (requirements for the user, threat model, assurance case), [ROADMAP.md](ROADMAP.md), [GOVERNANCE.md](GOVERNANCE.md) (who decides, roles, status: maintained), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
 
 [CONTRIBUTING.md](CONTRIBUTING.md) says how to change the code (a change in behaviour comes with a test) and which checks run, including the static analysis with [nimalyzer](https://github.com/thindil/nimalyzer) (`nimalyzer.cfg`). [CHANGELOG.md](CHANGELOG.md) lists the changes of each release. [SECURITY.md](SECURITY.md) says how to report a vulnerability privately.
 
