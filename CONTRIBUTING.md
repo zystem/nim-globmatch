@@ -2,10 +2,22 @@
 
 Thank you for helping. Bugs and ideas go to the issue tracker: <https://github.com/zystem/nim-globmatch/issues>. A vulnerability goes to the private channel in [SECURITY.md](SECURITY.md), not to a public issue.
 
+## Quick start for development
+
+You need Nim 1.6 or newer (<https://nim-lang.org/install.html>) and Python 3. No other package.
+
+```sh
+git clone https://github.com/zystem/nim-globmatch
+cd nim-globmatch
+nimble test      # builds and runs the tests, about 5 seconds
+```
+
+It prints only the compiler's messages; the result is the report `build/junit-test_globmatch.xml` (an exit code of 0 and no failure in it). To check it: `python3 -I tools/check_junit.py build/junit-test_globmatch.xml 30` prints `41 test cases, 0 not passed`.
+
 ## Change the code
 
 1. Fork, branch from `main`, make the change, open a pull request. One pull request does one thing.
-2. **A change in behaviour comes with a test in the same pull request** (policy of the project): a new rule or option gets cases in `tests/test_globmatch.nim`; a fixed bug gets a regression test, and, when the fuzzer found it, its input goes into `tests/fuzz/crashes/`. A pull request without tests for new behaviour is not merged.
+2. **A change in behaviour comes with a test in the same pull request** (policy of the project): a new rule or option gets cases in `tests/test_globmatch.nim`; a fixed bug gets a regression test, and, when the fuzzer found it, its input goes into `tests/fuzz/crashes/`. A pull request without tests for new behaviour is not merged. This is the project's written test policy; the maintainer checks it in each review.
 3. A new rule, option or error message also gets its line in the README and in the changelog.
 4. Run before you push:
 
@@ -13,6 +25,10 @@ Thank you for helping. Bugs and ideas go to the issue tracker: <https://github.c
    nimble test                       # 41+ cases; the report is build/junit-test_globmatch.xml
    nimalyzer nimalyzer.cfg           # static analysis, needs: nimble install nimalyzer@0.12.2
    python3 -I tools/fuzz.py 60       # needs clang with the libFuzzer runtime
+   ```
+
+   ```sh
+   python3 -I tools/coverage.py 80   # line coverage of src/globmatch.nim must stay at 80% or more (87% on 2026-12-17)
    ```
 
    CI runs the same on Nim 1.6.x and stable and fuzzes 120 seconds. All required checks must pass; none is switched off, loosened or skipped to get a pass.
