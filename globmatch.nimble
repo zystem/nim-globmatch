@@ -1,5 +1,5 @@
 # Package
-version       = "0.1.0"
+version       = "0.1.1"
 author        = "Andrii Zahriadskyi"
 description   = "Glob pattern matcher in plain Nim: **, {a,b}, classes, UTF-8, linear time, no C library."
 license       = "MIT"
