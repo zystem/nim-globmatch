@@ -1,0 +1,7 @@
+build/
+nimcache/
+htmldocs/
+*.exe
+/tests/test_globmatch
+/tests/*.xml
+/examples/basic

@@ -1,0 +1,255 @@
+## Tests of globmatch. The result is written as JUnit XML to the file named
+## by the environment variable GLOBMATCH_JUNIT (default
+## build/junit-test_globmatch.xml); the console output is for a person.
+import std/[unittest, os, strutils, random, times, streams]
+import globmatch
+
+let junit = getEnv("GLOBMATCH_JUNIT", "build/junit-test_globmatch.xml")
+createDir(parentDir(junit))
+# std/unittest does not close the report by itself: see the last line.
+let junitFormatter = newJUnitOutputFormatter(newFileStream(junit, fmWrite))
+addOutputFormatter(junitFormatter)
+
+template yes(pat, s: string, o: GlobOptions = {}) =
+  check globMatch(pat, s, o)
+
+template no(pat, s: string, o: GlobOptions = {}) =
+  check not globMatch(pat, s, o)
+
+suite "basic wildcards":
+  test "literal":
+    yes "abc", "abc"
+    no "abc", "abd"
+    no "abc", "abcd"
+    no "abc", ""
+    yes "", ""
+    no "", "a"
+  test "star":
+    yes "*", ""
+    yes "*.nim", "main.nim"
+    yes "a*b", "ab"
+    yes "a*b", "axxb"
+    no "a*b", "axxbc"
+    yes "*a*b*", "xxaxxbxx"
+  test "star does not cross a slash":
+    no "*", "a/b"
+    no "src/*.nim", "src/app/main.nim"
+    yes "src/*.nim", "src/main.nim"
+  test "question mark":
+    yes "?", "a"
+    no "?", ""
+    no "?", "ab"
+    no "?", "/"
+    yes "a?c", "abc"
+  test "question mark is one whole UTF-8 character":
+    yes "?", "é"
+    yes "?", "日"
+    no "?", "日本"
+    yes "a?b", "aéb"
+    yes "日*", "日本語"
+
+suite "classes":
+  test "set and range":
+    yes "[abc]", "b"
+    no "[abc]", "d"
+    yes "[a-z]x", "qx"
+    no "[a-z]x", "Qx"
+  test "negation":
+    yes "[!abc]", "d"
+    no "[!abc]", "a"
+    yes "[^abc]", "d"
+    no "[^abc]", "b"
+    no "[!a]", "/"
+  test "closing bracket first is a member":
+    yes "[]a]", "]"
+    yes "[]a]", "a"
+    yes "[!]a]", "b"
+    no "[!]a]", "]"
+  test "dash at the end is a member":
+    yes "[a-]", "-"
+    yes "[a-]", "a"
+  test "posix classes":
+    yes "[[:digit:]]", "7"
+    no "[[:digit:]]", "x"
+    yes "[[:alpha:][:digit:]_]*", "a1_"
+    yes "[[:upper:]]", "Q"
+    no "[[:upper:]]", "q"
+    yes "[[:space:]]", " "
+    yes "[[:xdigit:]]", "f"
+    yes "[[:punct:]]", "!"
+  test "unicode range":
+    yes "[а-я]", "ж"
+    no "[а-я]", "Ж"
+  test "unterminated class is a plain bracket":
+    yes "[abc", "[abc"
+    no "[abc", "a"
+  test "bad patterns raise":
+    expect GlobError: discard globMatch("[z-a]", "a")
+    expect GlobError: discard globMatch("[[:nope:]]", "a")
+
+suite "escapes":
+  test "backslash":
+    yes "\\*", "*"
+    no "\\*", "a"
+    yes "a\\?b", "a?b"
+    no "a\\?b", "axb"
+    yes "\\[a]", "[a]"
+    yes "\\{a,b}", "{a,b}"
+    yes "a\\\\b", "a\\b"
+  test "globEscape":
+    for s in ["a*b", "x[1]", "{a,b}", "q?", "back\\slash", "plain", "a,b"]:
+      check globMatch(globEscape(s), s)
+    no globEscape("a*b"), "axb"
+
+suite "globstar":
+  test "directories in the middle may be empty":
+    yes "src/**/x.nim", "src/x.nim"
+    yes "src/**/x.nim", "src/a/x.nim"
+    yes "src/**/x.nim", "src/a/b/c/x.nim"
+    no "src/**/x.nim", "src/a/b/c/y.nim"
+    no "src/**/x.nim", "srcx.nim"
+  test "at the start":
+    yes "**/a", "a"
+    yes "**/a", "x/a"
+    yes "**/a", "x/y/a"
+    no "**/a", "xa"
+    no "**/a", "x/ya"
+  test "at the end needs the slash before it":
+    yes "src/**", "src/a"
+    yes "src/**", "src/a/b/c"
+    yes "src/**", "src/"
+    no "src/**", "src"
+    no "src/**", "srcx/a"
+  test "alone":
+    yes "**", ""
+    yes "**", "a/b/c"
+  test "inside a segment it is a star":
+    yes "a**b", "axxb"
+    no "a**b", "ax/xb"
+    yes "a**/b", "ax/b"   # a** is a star, then the literal /b
+    no "a**/b", "ax/y/b"
+  test "two globstars":
+    yes "**/a/**/b", "a/b"
+    yes "**/a/**/b", "x/a/y/z/b"
+    no "**/a/**/b", "x/y/b"
+  test "no globstar option":
+    no "a/**/b", "a/b", {goNoGlobstar}
+    yes "a/**/b", "a/x/b", {goNoGlobstar}
+    no "a/**/b", "a/x/y/b", {goNoGlobstar}
+
+suite "braces":
+  test "alternatives":
+    yes "{a,b}", "a"
+    yes "{a,b}", "b"
+    no "{a,b}", "c"
+    yes "*.{nim,nims}", "x.nims"
+    no "*.{nim,nims}", "x.nimble"
+    yes "{src,tests}/**/*.nim", "tests/a/b.nim"
+  test "empty alternative":
+    yes "a{,b}c", "ac"
+    yes "a{,b}c", "abc"
+  test "nested":
+    yes "{a,b{c,d}}", "bd"
+    yes "{a,b{c,d}}", "a"
+    no "{a,b{c,d}}", "bx"
+  test "several groups":
+    yes "{a,b}-{1,2}", "b-2"
+    no "{a,b}-{1,2}", "c-2"
+  test "without a comma, unbalanced, or escaped they are plain":
+    yes "{a}", "{a}"
+    yes "{a", "{a"
+    yes "a}", "a}"
+    yes "\\{a,b\\}", "{a,b}"
+  test "a class hides braces":
+    yes "[{,}]", ","
+    yes "[{,}]", "{"
+  test "option":
+    yes "{a,b}", "{a,b}", {goNoBraces}
+    no "{a,b}", "a", {goNoBraces}
+  test "too many alternatives":
+    expect GlobError:
+      discard compileGlob("{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}")
+
+suite "dots":
+  test "wildcards skip a leading dot":
+    no "*", ".env"
+    no "?env", ".env"
+    no "[.]env", ".env"
+    no "*/x", ".git/x"
+    no "src/*", "src/.hidden"
+    no "**/x", ".git/x"
+    no "src/**", "src/.git/x"
+    yes "*", "a.b"
+    yes "a/*", "a/b.c"
+  test "a dot in the pattern matches":
+    yes ".*", ".env"
+    yes ".env", ".env"
+    yes ".git/*", ".git/x"
+    yes "*/.git", "a/.git"
+  test "option":
+    yes "*", ".env", {goMatchDot}
+    yes "**/x", ".git/x", {goMatchDot}
+    yes "src/**", "src/.git/x", {goMatchDot}
+
+suite "case":
+  test "ignore case":
+    no "ABC", "abc"
+    yes "ABC", "abc", {goIgnoreCase}
+    yes "[a-c]", "B", {goIgnoreCase}
+    yes "{Foo,Bar}.nim", "bar.NIM", {goIgnoreCase}
+    yes "Ж", "ж", {goIgnoreCase}
+
+suite "api":
+  test "compile once":
+    let g = compileGlob("**/*.{nim,nims}")
+    check g.match("a/b/c.nim")
+    check g.match("c.nims")
+    check not g.match("c.txt")
+  test "match any":
+    check globMatchAny(["*.c", "*.h"], "x.h")
+    check not globMatchAny(["*.c", "*.h"], "x.o")
+    check not globMatchAny(newSeq[string](), "x")
+
+proc refMatch(p, s: string, i = 0, j = 0): bool =
+  ## A plain recursive reference for patterns made of a, b, /, ? and *.
+  if i == p.len: return j == s.len
+  case p[i]
+  of '*':
+    var k = j
+    while true:
+      if refMatch(p, s, i + 1, k): return true
+      if k >= s.len or s[k] == '/': return false
+      inc k
+  of '?':
+    return j < s.len and s[j] != '/' and refMatch(p, s, i + 1, j + 1)
+  else:
+    return j < s.len and s[j] == p[i] and refMatch(p, s, i + 1, j + 1)
+
+suite "against a reference":
+  test "random patterns of a b / ? *":
+    var rng = initRand(20261217)
+    var matched = 0
+    for _ in 0 ..< 20000:
+      var p, s: string
+      for _ in 0 ..< rng.rand(1 .. 7): p.add "ab/?*"[rng.rand(0 .. 4)]
+      for _ in 0 ..< rng.rand(0 .. 7): s.add "ab/"[rng.rand(0 .. 2)]
+      # "**" is a globstar in globmatch and a plain star in the reference
+      if "**" in p: continue
+      let want = refMatch(p, s)
+      if want: inc matched
+      check globMatch(p, s) == want
+    check matched > 500   # the test really had matches to compare
+
+suite "time":
+  test "many wildcards do not take exponential time":
+    let t0 = cpuTime()
+    check not globMatch("a*a*a*a*a*a*a*a*a*a*a*b", 'a'.repeat(5000))
+    check not globMatch("*a*a*a*a*a*a*a*a*a*a*b*", 'a'.repeat(5000))
+    var pat = "**/".repeat(200) & "x"
+    check not globMatch(pat, "a/".repeat(2000))
+    check globMatch(pat, "a/".repeat(2000) & "x")
+    var pat2 = "**/*a*/".repeat(60) & "b"
+    check not globMatch(pat2, "a/".repeat(2000))
+    check cpuTime() - t0 < 10.0   # a sanity bound; it takes well under 1 s
+
+junitFormatter.close()
