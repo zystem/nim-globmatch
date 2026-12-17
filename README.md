@@ -112,9 +112,9 @@ nimble test
 
 The result is written as JUnit XML to `build/junit-test_globmatch.xml` (set `GLOBMATCH_JUNIT` to choose another file). The tests cover every rule above, compare 20000 random patterns with a plain recursive reference matcher, and check the running time.
 
-Run on 2026-12-17 on Linux amd64, Nim 2.4.0: 38 test cases, 0 failures. Not run: other systems, AddressSanitizer, fuzzing, constant-time checks (the matcher handles no secrets).
+Run on 2026-12-17 on Linux amd64, Nim 2.4.0: 41 test cases, 0 failures. The tests themselves are not run under AddressSanitizer; the fuzz target is (see below). Not run: other systems, constant-time checks (the matcher handles no secrets).
 
-CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs the tests on every pull request, on every push to `main` and once a week, with Nim 1.6.x (the oldest version the package claims) and the stable Nim, on Linux. [tools/check_junit.py](tools/check_junit.py) reads the JUnit XML and fails the job when the report is missing, is not closed, has fewer than 30 cases, or has a failure, an error or a skipped case. The report is kept as a build artifact. The workflow has not run yet: not run.
+CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs the tests on every pull request, on every push to `main` and once a week, with Nim 1.6.x (the oldest version the package claims) and the stable Nim, on Linux. [tools/check_junit.py](tools/check_junit.py) reads the JUnit XML and fails the job when the report is missing, is not closed, has fewer than 30 cases, or has a failure, an error or a skipped case. The report is kept as a build artifact. On GitHub (2026-12-17, pull requests 2 to 5) the test jobs pass on Nim 1.6.x and on the stable Nim; the `analyze` job runs nimalyzer (see CONTRIBUTING.md).
 
 ## Fuzzing
 
@@ -126,7 +126,7 @@ python3 -I tools/fuzz.py 120     # builds with nim and clang, fuzzes for 120 sec
 
 It starts from the seeds in [tests/fuzz/corpus](tests/fuzz/corpus) and the saved crashes in [tests/fuzz/crashes](tests/fuzz/crashes), and writes `build/junit-fuzz.xml`. A crash input goes to `build/fuzz-crashes/`: mend the code and add the input to `tests/fuzz/crashes/`.
 
-The first run (2026-12-17) found a real fault within seconds: a string that ends in a UTF-8 sequence cut short made the matcher read past the end. It is mended (a strict decoder: a byte that does not start a well-formed sequence is a character of its own) and has regression tests. After the fix: 363888 runs in 121 s, no crash. CI ([fuzz.yml](.github/workflows/fuzz.yml)) fuzzes 120 s on every pull request and 3 hours every week. Not run: OSS-Fuzz or ClusterFuzzLite, other systems.
+The first run (2026-12-17) found a real fault within seconds: a string that ends in a UTF-8 sequence cut short made the matcher read past the end. It is mended (a strict decoder: a byte that does not start a well-formed sequence is a character of its own) and has regression tests. After the fix: 363888 runs in 121 s, no crash. CI ([fuzz.yml](.github/workflows/fuzz.yml)) fuzzes 120 s on every pull request (it passed on pull requests 4 and 5) and 3 hours every week (the weekly run has not run yet: not run). Not run: OSS-Fuzz or ClusterFuzzLite, other systems.
 
 ## Contributing, changes, security
 
