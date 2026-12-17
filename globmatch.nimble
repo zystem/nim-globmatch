@@ -4,7 +4,6 @@ author        = "Andrii Zahriadskyi"
 description   = "Glob pattern matcher in plain Nim: **, {a,b}, classes, UTF-8, linear time, no C library."
 license       = "MIT"
 srcDir        = "src"
-installFiles  = @["LICENSE"]
 
 # Dependencies
 requires "nim >= 1.6.0"
