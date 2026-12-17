@@ -1,0 +1,50 @@
+name: Fuzz
+
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: "Seconds to fuzz"
+        default: "10800"
+  schedule:
+    - cron: "17 3 * * 0"   # weekly, a long run
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fuzz-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fuzz:
+    name: fuzz (${{ github.event_name == 'pull_request' && 'short' || 'long' }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jiro4989/setup-nim-action@ffdfa74c59695df1548c2048caf44dc1c60220a3 # v2.5.2
+        with:
+          nim-version: stable
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Install clang and the libFuzzer runtime
+        run: sudo apt-get install -y --no-install-recommends clang libclang-rt-18-dev
+      - name: Fuzz
+        run: python3 -I tools/fuzz.py "$SECONDS_TO_RUN"
+        env:
+          SECONDS_TO_RUN: ${{ github.event_name == 'pull_request' && '120' || inputs.seconds || '10800' }}
+      - name: Check the JUnit report
+        if: ${{ !cancelled() }}
+        run: python3 -I tools/check_junit.py build/junit-fuzz.xml 1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: fuzz-results
+          path: |
+            build/junit-fuzz.xml
+            build/fuzz-crashes
+            build/fuzz-corpus
+          if-no-files-found: warn
