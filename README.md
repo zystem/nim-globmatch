@@ -112,7 +112,9 @@ nimble test
 
 The result is written as JUnit XML to `build/junit-test_globmatch.xml` (set `GLOBMATCH_JUNIT` to choose another file). The tests cover every rule above, compare 20000 random patterns with a plain recursive reference matcher, and check the running time.
 
-Run on 2026-12-17 on Linux amd64, Nim 2.4.0: 38 test cases, 0 failures. Not run: other systems, other Nim versions, AddressSanitizer, fuzzing, constant-time checks (the matcher handles no secrets).
+Run on 2026-12-17 on Linux amd64, Nim 2.4.0: 38 test cases, 0 failures. Not run: other systems, AddressSanitizer, fuzzing, constant-time checks (the matcher handles no secrets).
+
+CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs the tests on every pull request, on every push to `main` and once a week, with Nim 1.6.x (the oldest version the package claims) and the stable Nim, on Linux. [tools/check_junit.py](tools/check_junit.py) reads the JUnit XML and fails the job when the report is missing, is not closed, has fewer than 30 cases, or has a failure, an error or a skipped case. The report is kept as a build artifact. The workflow has not run yet: not run.
 
 ## Licence
 
