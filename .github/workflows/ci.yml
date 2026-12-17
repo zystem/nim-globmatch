@@ -44,3 +44,22 @@ jobs:
           name: junit-nim-${{ matrix.nim }}
           path: build/junit-test_globmatch.xml
           if-no-files-found: error
+
+  analyze:
+    name: analyze (nimalyzer)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jiro4989/setup-nim-action@ffdfa74c59695df1548c2048caf44dc1c60220a3 # v2.5.2
+        with:
+          nim-version: stable
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Install the PCRE library that nimalyzer loads
+        run: sudo apt-get install -y --no-install-recommends libpcre3
+      - name: Install nimalyzer
+        run: nimble install -y nimalyzer@0.12.2
+      - name: Static analysis
+        run: ~/.nimble/bin/nimalyzer nimalyzer.cfg

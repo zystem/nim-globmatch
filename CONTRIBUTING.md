@@ -1,0 +1,29 @@
+# Contributing
+
+Thank you for helping. Bugs and ideas go to the issue tracker: <https://github.com/zystem/nim-globmatch/issues>. A vulnerability goes to the private channel in [SECURITY.md](SECURITY.md), not to a public issue.
+
+## Change the code
+
+1. Fork, branch from `main`, make the change, open a pull request. One pull request does one thing.
+2. **A change in behaviour comes with a test in the same pull request** (policy of the project): a new rule or option gets cases in `tests/test_globmatch.nim`; a fixed bug gets a regression test, and, when the fuzzer found it, its input goes into `tests/fuzz/crashes/`. A pull request without tests for new behaviour is not merged.
+3. A new rule, option or error message also gets its line in the README and in the changelog.
+4. Run before you push:
+
+   ```sh
+   nimble test                       # 41+ cases; the report is build/junit-test_globmatch.xml
+   nimalyzer nimalyzer.cfg           # static analysis, needs: nimble install nimalyzer@0.12.2
+   python3 -I tools/fuzz.py 60       # needs clang with the libFuzzer runtime
+   ```
+
+   CI runs the same on Nim 1.6.x and stable and fuzzes 120 seconds. All required checks must pass; none is switched off, loosened or skipped to get a pass.
+
+## Coding standard
+
+- Nim's own style, checked by the compiler: `--styleCheck:error` is set in `nim.cfg`, and `nimble test` turns the warnings Deprecated, UnusedImport, ProveInit, UnsafeDefault, UnsafeSetLen and CaseTransition into errors (the compiler has no "all warnings" switch: the list is in `globmatch.nimble`), so these warnings and a style error fail the build.
+- Every declaration has a `##` documentation comment (nimalyzer rule `hasDoc all`), and the other rules in `nimalyzer.cfg` hold. A finding is mended in the code, not switched off.
+- The matcher stays linear: time is tokens times length. No recursion over the pattern, no backtracking.
+- No C library, no new dependency.
+
+## Licence
+
+By contributing you agree that your contribution is licensed under the MIT licence of the project (see [LICENSE](LICENSE)).
