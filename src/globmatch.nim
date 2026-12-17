@@ -34,12 +34,14 @@ import std/[unicode, strutils]
 
 type
   GlobOption* = enum
+    ## One setting of a match; `GlobOptions` is a set of them.
     goMatchDot    ## wildcards also match a dot at the start of a segment
     goIgnoreCase  ## compare letters without regard to case (Unicode simple case)
     goNoBraces    ## ``{a,b}`` is not special
     goNoGlobstar  ## ``**`` is the same as ``*``
 
   GlobOptions* = set[GlobOption]
+    ## The settings of a match; the default `{}` is the plain shell-style rules.
 
   GlobError* = object of ValueError
     ## A pattern that cannot be compiled: an empty range such as ``[z-a]``,
@@ -80,8 +82,11 @@ proc decode(s: string, i: int): tuple[r, w: int] {.inline.} =
   ## or a `*`; the length never goes past the end of the string.
   let b = ord(s[i])
   template cont(k: int): bool =
+    ## True when byte `i + k` exists and is a continuation byte (10xxxxxx).
     i + k < s.len and (ord(s[i + k]) and 0xC0) == 0x80
-  template low(k: int): int = ord(s[i + k]) and 0x3F
+  template low(k: int): int =
+    ## The six payload bits of the continuation byte `i + k`.
+    ord(s[i + k]) and 0x3F
   if b < 0x80:
     return (b, 1)
   if b >= 0xC2 and b <= 0xDF and cont(1):
@@ -120,6 +125,8 @@ proc classEnd(p: string, start: int): int =
   -1
 
 proc expandBraces(p: string, count: var int): seq[string] =
+  ## Expand every top-level ``{a,b}`` of `p`, nested ones too; `count` is the
+  ## number of results so far, and `maxAlternatives` is the limit.
   var i = 0
   while i < p.len:
     case p[i]
@@ -175,6 +182,7 @@ proc expandBraces(p: string, count: var int): seq[string] =
 # ---------------------------------------------------------------- compiling
 
 proc addPosixClass(items: var seq[ClassItem], name: string) =
+  ## Add the ranges of the POSIX class `name` (ASCII only) to `items`.
   case name
   of "alpha": items.add (int('a'), int('z')); items.add (int('A'), int('Z'))
   of "digit": items.add (int('0'), int('9'))
@@ -226,9 +234,11 @@ proc parseClass(p: string, start, e: int): Token =
   discard first
 
 proc fold(c: int, opts: GlobOptions): int =
+  ## The character `c` as it is compared: in lower case with `goIgnoreCase`.
   if goIgnoreCase in opts: int(toLower(Rune(c))) else: c
 
 proc tokenize(p: string, opts: GlobOptions): seq[Token] =
+  ## Turn one pattern, with no braces left, into tokens.
   var i = 0
   while i < p.len:
     case p[i]
@@ -284,9 +294,11 @@ proc compileGlob*(pattern: string, opts: GlobOptions = {}): Glob =
 # ---------------------------------------------------------------- matching
 
 proc leadingDot(s: string, k: int): bool {.inline.} =
+  ## True when the byte `k` of `s` is a dot at the start of a path segment.
   s[k] == '.' and (k == 0 or s[k - 1] == '/')
 
 proc classHas(t: Token, r: Rune, ignoreCase: bool): bool =
+  ## True when the character `r` is accepted by the class token `t`.
   var hit = false
   for it in t.items:
     let c = int(r)
@@ -298,6 +310,9 @@ proc classHas(t: Token, r: Rune, ignoreCase: bool): bool =
   hit != t.negate
 
 proc matchTokens(toks: seq[Token], s: string, opts: GlobOptions): bool =
+  ## Match the whole of `s` with `toks`. `cur[i]` says that the tokens so far
+  ## can end exactly at byte `i`; each token makes the next row from it, so the
+  ## time is tokens times length.
   let n = s.len
   let dots = goMatchDot in opts
   let ic = goIgnoreCase in opts

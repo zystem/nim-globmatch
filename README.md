@@ -128,6 +128,10 @@ It starts from the seeds in [tests/fuzz/corpus](tests/fuzz/corpus) and the saved
 
 The first run (2026-12-17) found a real fault within seconds: a string that ends in a UTF-8 sequence cut short made the matcher read past the end. It is mended (a strict decoder: a byte that does not start a well-formed sequence is a character of its own) and has regression tests. After the fix: 363888 runs in 121 s, no crash. CI ([fuzz.yml](.github/workflows/fuzz.yml)) fuzzes 120 s on every pull request and 3 hours every week. Not run: OSS-Fuzz or ClusterFuzzLite, other systems.
 
+## Contributing, changes, security
+
+[CONTRIBUTING.md](CONTRIBUTING.md) says how to change the code (a change in behaviour comes with a test) and which checks run, including the static analysis with [nimalyzer](https://github.com/thindil/nimalyzer) (`nimalyzer.cfg`). [CHANGELOG.md](CHANGELOG.md) lists the changes of each release. [SECURITY.md](SECURITY.md) says how to report a vulnerability privately.
+
 ## Licence
 
 MIT, see [LICENSE](LICENSE).

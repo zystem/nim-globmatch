@@ -1,0 +1,15 @@
+# Changelog
+
+All notable changes. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/).
+
+Each release lists the vulnerabilities it fixes that were publicly known. None so far.
+
+## [Unreleased]
+
+### Added
+- Glob matcher in plain Nim: `?`, `*`, `**`, classes, `{a,b}`, escapes, UTF-8, options.
+- libFuzzer target, CI (Nim 1.6.x and stable), Scorecard, Dependabot, security policy.
+- nimalyzer static analysis in CI.
+
+### Fixed
+- A string ending in a cut UTF-8 sequence made the matcher read past the end of its table (found by the fuzzer before any release; no release was affected).
