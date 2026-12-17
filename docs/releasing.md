@@ -1,0 +1,34 @@
+# Releasing and verifying a release
+
+How a release is made, and how to check that a tag is the maintainer's. This is a how-to page.
+
+## Make a release (maintainer)
+
+1. Update the version in `globmatch.nimble` and move the entries of `CHANGELOG.md` under the new version and date; merge that in a pull request.
+2. From an up-to-date `main`, make a **signed annotated tag** with the SSH key of the maintainer:
+
+   ```sh
+   git config gpg.format ssh
+   git config user.signingkey ~/.ssh/zystem.pub   # the public key; the private key is in ssh-agent
+   git tag -s v0.1.1 -m "globmatch 0.1.1"
+   git push origin v0.1.1
+   ```
+
+3. Make the GitHub release from the tag with the notes of the changelog (`gh release create v0.1.1 --verify-tag --notes-file ...`).
+
+The release is a tag of source: the project builds no binary, so there is nothing else to sign. No release key is stored in the repository or in the settings of GitHub.
+
+## Verify a tag (anyone)
+
+The public key of the maintainer is in [allowed_signers](allowed_signers). With the repository cloned:
+
+```sh
+git config gpg.ssh.allowedSignersFile docs/allowed_signers
+git tag -v v0.1.1
+```
+
+A good tag prints a line such as `Good "git" signature for zystem with ED25519 key SHA256:...`; a tag that is not signed, or is signed by another key, prints an error and exits with a non-zero code. The fingerprint to expect: `ssh-keygen -lf docs/allowed_signers` (the file has the form of a key file with a name in front; copy the key to a file of its own to read it).
+
+## What was and was not run
+
+The tag `v0.1.0` (2026-12-17) was made before this page and is annotated but **not signed**; tags from the next release on are signed. Not run yet: a signed release and its verification by a person other than the maintainer.
