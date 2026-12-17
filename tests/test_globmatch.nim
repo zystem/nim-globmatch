@@ -48,6 +48,26 @@ suite "basic wildcards":
     yes "a?b", "aéb"
     yes "日*", "日本語"
 
+suite "invalid UTF-8":
+  # Found by the fuzzer: a sequence cut by the end of the string made the
+  # matcher read past the end (tests/fuzz/crashes/).
+  test "cut sequence at the end":
+    yes "**", "[\xD0\xB0-\xD1\x97\x8F\xE6", {goMatchDot}
+    yes "*", "a\xE6"
+    yes "a?", "a\xE6"
+    no "a?", "a\xE6b"
+    yes "a??", "a\xE6b"
+  test "stray bytes are characters of their own":
+    yes "?", "\x80"
+    yes "?", "\xFF"
+    yes "\xFF", "\xFF"
+    no "[\xC3\xA9]", "\xC3"   # a class holds é, not the byte C3
+  test "overlong and surrogates are not characters":
+    no "?", "\xC0\xAF"
+    no "?", "\xED\xA0\x80"
+    yes "???", "\xED\xA0\x80"   # three stray bytes
+    yes "??", "\xC0\xAF"
+
 suite "classes":
   test "set and range":
     yes "[abc]", "b"

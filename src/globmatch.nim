@@ -70,6 +70,30 @@ const
   maxAlternatives* = 1024
     ## The largest number of patterns that ``{a,b}`` may expand to.
 
+# ---------------------------------------------------------------- UTF-8
+
+proc decode(s: string, i: int): tuple[r, w: int] {.inline.} =
+  ## The character at byte `i` and its length in bytes. A byte that does not
+  ## start a well-formed UTF-8 sequence (a stray continuation byte, an
+  ## overlong form, a sequence cut by the end of the string) is one character
+  ## of its own, outside the Unicode range, so it matches only itself, a `?`
+  ## or a `*`; the length never goes past the end of the string.
+  let b = ord(s[i])
+  template cont(k: int): bool =
+    i + k < s.len and (ord(s[i + k]) and 0xC0) == 0x80
+  template low(k: int): int = ord(s[i + k]) and 0x3F
+  if b < 0x80:
+    return (b, 1)
+  if b >= 0xC2 and b <= 0xDF and cont(1):
+    return (((b and 0x1F) shl 6) or low(1), 2)
+  if b >= 0xE0 and b <= 0xEF and cont(1) and cont(2):
+    let r = ((b and 0x0F) shl 12) or (low(1) shl 6) or low(2)
+    if r >= 0x800 and (r < 0xD800 or r > 0xDFFF): return (r, 3)
+  if b >= 0xF0 and b <= 0xF4 and cont(1) and cont(2) and cont(3):
+    let r = ((b and 0x07) shl 18) or (low(1) shl 12) or (low(2) shl 6) or low(3)
+    if r >= 0x10000 and r <= 0x10FFFF: return (r, 4)
+  (0x110000 + b, 1)
+
 # ---------------------------------------------------------------- brace expansion
 
 proc classEnd(p: string, start: int): int =
@@ -186,14 +210,14 @@ proc parseClass(p: string, start, e: int): Token =
         first = false
         continue
     if p[i] == '\\' and i + 1 < e: inc i
-    let lo = int(runeAt(p, i))
-    i += runeLenAt(p, i)
+    let (lo, lw) = decode(p, i)
+    i += lw
     first = false
     if i + 1 < e and p[i] == '-':
       inc i
       if p[i] == '\\' and i + 1 < e: inc i
-      let hi = int(runeAt(p, i))
-      i += runeLenAt(p, i)
+      let (hi, hw) = decode(p, i)
+      i += hw
       if hi < lo:
         raise newException(GlobError, "empty range in a character class")
       result.items.add (lo, hi)
@@ -210,8 +234,9 @@ proc tokenize(p: string, opts: GlobOptions): seq[Token] =
     case p[i]
     of '\\':
       if i + 1 < p.len: inc i
-      result.add Token(kind: tkLit, ch: fold(int(runeAt(p, i)), opts))
-      i += runeLenAt(p, i)
+      let (r, w) = decode(p, i)
+      result.add Token(kind: tkLit, ch: fold(r, opts))
+      i += w
     of '?':
       result.add Token(kind: tkAny)
       inc i
@@ -240,8 +265,9 @@ proc tokenize(p: string, opts: GlobOptions): seq[Token] =
         result.add parseClass(p, i, e)
         i = e + 1
     else:
-      result.add Token(kind: tkLit, ch: fold(int(runeAt(p, i)), opts))
-      i += runeLenAt(p, i)
+      let (r, w) = decode(p, i)
+      result.add Token(kind: tkLit, ch: fold(r, opts))
+      i += w
 
 proc compileGlob*(pattern: string, opts: GlobOptions = {}): Glob =
   ## Compile `pattern`. Raises `GlobError` for a pattern that cannot be used.
@@ -284,9 +310,9 @@ proc matchTokens(toks: seq[Token], s: string, opts: GlobOptions): bool =
     of tkLit, tkAny, tkClass:
       var i = 0
       while i < n:
-        let w = runeLenAt(s, i)
+        let (rc, w) = decode(s, i)
         if cur[i]:
-          let r = runeAt(s, i)
+          let r = Rune(rc)
           var ok = false
           case t.kind
           of tkLit:
@@ -308,7 +334,7 @@ proc matchTokens(toks: seq[Token], s: string, opts: GlobOptions): bool =
         if active and ((t.kind == tkStar and s[i] == '/') or
                        (not dots and leadingDot(s, i))):
           active = false
-        i += runeLenAt(s, i)
+        i += decode(s, i).w
     of tkGlobDirs:
       for i in 0 ..< n:
         if cur[i]: nxt[i] = true

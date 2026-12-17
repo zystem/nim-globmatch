@@ -116,6 +116,18 @@ Run on 2026-12-17 on Linux amd64, Nim 2.4.0: 38 test cases, 0 failures. Not run:
 
 CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs the tests on every pull request, on every push to `main` and once a week, with Nim 1.6.x (the oldest version the package claims) and the stable Nim, on Linux. [tools/check_junit.py](tools/check_junit.py) reads the JUnit XML and fails the job when the report is missing, is not closed, has fewer than 30 cases, or has a failure, an error or a skipped case. The report is kept as a build artifact. The workflow has not run yet: not run.
 
+## Fuzzing
+
+[tests/fuzz/fuzz_match.nim](tests/fuzz/fuzz_match.nim) is a libFuzzer target (clang, with AddressSanitizer and UBSan). It compiles the pattern and matches the string through the same functions a user calls, and checks that nothing but `GlobError` is raised, that a compiled pattern and `globMatch` agree, that `globEscape(s)` matches `s`, and that `**` matches any string. This is the plain form of a target: there is no second implementation to compare with (the tests compare with a reference for a part of the syntax).
+
+```sh
+python3 -I tools/fuzz.py 120     # builds with nim and clang, fuzzes for 120 seconds
+```
+
+It starts from the seeds in [tests/fuzz/corpus](tests/fuzz/corpus) and the saved crashes in [tests/fuzz/crashes](tests/fuzz/crashes), and writes `build/junit-fuzz.xml`. A crash input goes to `build/fuzz-crashes/`: mend the code and add the input to `tests/fuzz/crashes/`.
+
+The first run (2026-12-17) found a real fault within seconds: a string that ends in a UTF-8 sequence cut short made the matcher read past the end. It is mended (a strict decoder: a byte that does not start a well-formed sequence is a character of its own) and has regression tests. After the fix: 363888 runs in 121 s, no crash. CI ([fuzz.yml](.github/workflows/fuzz.yml)) fuzzes 120 s on every pull request and 3 hours every week. Not run: OSS-Fuzz or ClusterFuzzLite, other systems.
+
 ## Licence
 
 MIT, see [LICENSE](LICENSE).
