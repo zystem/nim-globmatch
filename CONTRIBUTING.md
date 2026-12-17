@@ -40,6 +40,18 @@ It prints only the compiler's messages; the result is the report `build/junit-te
 - The matcher stays linear: time is tokens times length. No recursion over the pattern, no backtracking.
 - No C library, no new dependency.
 
+## Developer Certificate of Origin (sign-off)
+
+Every commit of a pull request carries a `Signed-off-by` line, which says that you have the right to submit the change under the MIT licence and agree to the Developer Certificate of Origin 1.1 (<https://developercertificate.org>). Add it with `git commit -s`; it looks like `Signed-off-by: Your Name <you@example.com>`, and the email must be the one of the commit's author or committer. CI runs `tools/dco.py` on every pull request and fails when a commit has no sign-off. To add it to commits you have already made: `git rebase --signoff main`, then push again. Dependabot commits are exempt (a bot certifies nothing); the check prints them.
+
+## Dependencies
+
+The project has no dependency but the Nim compiler and standard library, and a new one is not accepted without a reason written in the pull request (what it does that the standard library does not, its licence, who maintains it). The only external pieces are the GitHub Actions of the workflows: they are chosen from well-known publishers, pinned by commit hash, and tracked by Dependabot and the dependency review job (policy for findings: [SECURITY.md](SECURITY.md)). The list of dependencies is in [globmatch.nimble](globmatch.nimble) and in the `uses:` lines of `.github/workflows/`.
+
+## Releases
+
+Releases are signed git tags, see [docs/releasing.md](docs/releasing.md).
+
 ## Licence
 
-By contributing you agree that your contribution is licensed under the MIT licence of the project (see [LICENSE](LICENSE)).
+By contributing you agree that your contribution is licensed under the MIT licence of the project (see [LICENSE](LICENSE)) and you sign off your commits as above.

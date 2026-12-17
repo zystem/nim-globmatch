@@ -7,6 +7,7 @@ Each release lists the vulnerabilities it fixes that were publicly known. None s
 ## [Unreleased]
 
 ### Added
+- Developer Certificate of Origin: every commit of a pull request needs `Signed-off-by` (`tools/dco.py`, workflow `dco`); dependency review workflow; policies for support, secrets, dependencies and access in SECURITY.md, CONTRIBUTING.md and GOVERNANCE.md; signed release tags and `docs/allowed_signers`, `docs/releasing.md`.
 - Governance, code of conduct, roadmap, architecture and security pages; line coverage check (`tools/coverage.py`, 80% minimum) in CI.
 
 ## [0.1.0] - 2026-12-17

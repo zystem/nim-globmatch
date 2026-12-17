@@ -20,6 +20,24 @@ Every report gets an answer, also when it is not a vulnerability. No vulnerabili
 
 The matcher handles no secrets. A fault that matters here: a pattern or an input that makes it run for much longer than the documented time (tokens times length), crash, or give a wrong answer for a documented rule.
 
-## Supported versions
+## Supported versions and how long
 
-Only the latest release.
+Only the latest release gets fixes, including security fixes. When a new release is made, the one before it no longer receives security updates, and the changelog says so for the release that ends. If the project is abandoned, the README and [GOVERNANCE.md](GOVERNANCE.md) say so, and the last release is the last to get security updates. A vulnerability in the latest release is fixed with the goal given above, whatever its age.
+
+## Published data on vulnerabilities
+
+Each fixed vulnerability is published as a GitHub security advisory of this repository (with a CVE when GitHub assigns one) and named in the "Security" section of the changelog, with the versions affected and the version fixed. No vulnerability has been found so far (2026-12-17), so there is no advisory yet.
+
+## Secrets
+
+The project holds no secret: the workflows use only the automatic `GITHUB_TOKEN`, with the least permissions, and no key, token or password is stored in the repository or in its settings (checked 2026-12-17: 0 Actions secrets). GitHub secret scanning and push protection are on. If a secret is ever needed, it is kept only as an encrypted Actions secret, never in the tree or in a log, and it is replaced at once when it may have leaked (a report of a leaked secret goes through the private channel above). The release signing key is a private key held by the maintainer; it is never put in the repository (the public key is in [docs/allowed_signers](docs/allowed_signers)).
+
+## Findings in dependencies
+
+The package depends only on the Nim compiler and its standard library. The CI uses GitHub Actions, pinned by hash. Policy:
+
+- Each pull request is checked by the dependency review job, which fails on a known vulnerability of any severity in a dependency that the change adds or updates (it reads the dependency graph of GitHub, which covers the Actions of the workflows).
+- Dependabot opens a pull request for a new version of an Action every week.
+- A known vulnerability (or a licence that is not compatible with MIT) in a dependency is fixed or removed within 30 days of the report, and before the next release; a release is not made while a finding is open.
+- A finding is never silenced: the check is not switched off, and a suppression needs its reason written next to it.
+- Nim itself: CI builds with Nim 1.6.x and with the stable Nim every week.

@@ -136,7 +136,7 @@ The first run (2026-12-17) found a real fault within seconds: a string that ends
 
 ## Contributing, changes, security
 
-Documents: [architecture](docs/architecture.md) (how it works, explanation), [security](docs/security.md) (requirements for the user, threat model, assurance case), [ROADMAP.md](ROADMAP.md), [GOVERNANCE.md](GOVERNANCE.md) (who decides, roles, status: maintained), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+Documents: [architecture](docs/architecture.md) (how it works, explanation), [security](docs/security.md) (requirements for the user, threat model, assurance case), [ROADMAP.md](ROADMAP.md), [GOVERNANCE.md](GOVERNANCE.md) (who decides, roles, status: maintained), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), [docs/releasing.md](docs/releasing.md) (signed tags and how to verify one).
 
 [CONTRIBUTING.md](CONTRIBUTING.md) says how to change the code (a change in behaviour comes with a test) and which checks run, including the static analysis with [nimalyzer](https://github.com/thindil/nimalyzer) (`nimalyzer.cfg`). [CHANGELOG.md](CHANGELOG.md) lists the changes of each release. [SECURITY.md](SECURITY.md) says how to report a vulnerability privately.
 
