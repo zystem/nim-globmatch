@@ -12,7 +12,7 @@ Do not use it:
 
 - to walk a directory: it only compares strings, it does not read the disk;
 - when you need exactly what the C library's `fnmatch()` does: see [nim-posixglob](https://github.com/zystem/nim-posixglob), a thin wrapper over it;
-- for the negation of a whole pattern as in `.gitignore` (`!*.c`): it is not supported (see "Not supported"). `!(a)` inside a pattern is.
+- for the `.gitignore` rule that the last line wins (see "Not supported"); `globMatchList` has exclusions, but the order does not matter.
 
 ## Try it
 
@@ -99,7 +99,16 @@ Rules:
 | `compileGlob(pattern, opts = {}): Glob` | compile once |
 | `match(g: Glob, s): bool` | match a compiled pattern |
 | `globMatchAny(patterns, s, opts = {}): bool` | true if any pattern matches |
+| `globMatchList(patterns, s, opts = {}): bool` | includes and `!` exclusions: see below |
+| `compileGlobSet(patterns, opts = {}): GlobSet` | compile a list once; `match(set, s)` |
 | `globEscape(s): string` | a pattern that matches only `s` |
+
+A list may hold exclusions: a pattern that starts with `!` (`!**/test_*`). A string matches when it matches at least one ordinary pattern and no exclusion; with only exclusions, everything else matches. The order does not matter (it is not `.gitignore`, where the last line wins). `!(a)` at the start is a group, and `\\!a` is a literal `!a`.
+
+```nim
+echo globMatchList(["**/*.nim", "!**/test_*"], "src/a.nim")        # true
+echo globMatchList(["**/*.nim", "!**/test_*"], "src/test_a.nim")   # false
+```
 
 A pattern that cannot be used raises `GlobError` (a `ValueError`): an empty range such as `[z-a]`, an unknown class such as `[[:nope:]]`, or a `{a,b}` or `{1..9}` that expands to more than 1024 patterns (`maxAlternatives`), or groups `@(...)` nested more than 3 deep (`maxExtDepth`). A pattern that is merely odd, such as `[abc`, is not an error.
 
@@ -113,7 +122,7 @@ The package is installed with `nimble install` (above) or by adding `requires "h
 
 ## Not supported
 
-`!(a)` negation of a whole pattern as in `.gitignore`; letter ranges `{a..c}`; equivalence classes `[[=a=]]` and collating symbols `[[.a.]]`; Windows backslash as a separator. Case-insensitive matching uses simple case folding of single characters, not full folding (`ß` does not match `SS`).
+`.gitignore`'s rule that the last line wins and that a later pattern can bring back a path (use `globMatchList`: the order does not matter); letter ranges `{a..c}`; equivalence classes `[[=a=]]` and collating symbols `[[.a.]]`; Windows backslash as a separator. Case-insensitive matching uses simple case folding of single characters, not full folding (`ß` does not match `SS`).
 
 ## Tests
 
@@ -123,7 +132,7 @@ nimble test
 
 The result is written as JUnit XML to `build/junit-test_globmatch.xml` (set `GLOBMATCH_JUNIT` to choose another file). The tests cover every rule above, compare 20000 random patterns with a plain recursive reference matcher, and check the running time.
 
-Run on 2026-12-19 on Linux amd64, Nim 2.4.0: 51 test cases, 0 failures, 88.85% of the lines of `src/globmatch.nim` executed. Not run on Nim 1.6.x locally (CI does). The tests themselves are not run under AddressSanitizer; the fuzz target is (see below). Not run: other systems, constant-time checks (the matcher handles no secrets).
+Run on 2026-12-19 on Linux amd64, Nim 2.4.0: 59 test cases, 0 failures, 88.81% of the lines of `src/globmatch.nim` executed. Not run on Nim 1.6.x locally (CI does). The tests themselves are not run under AddressSanitizer; the fuzz target is (see below). Not run: other systems, constant-time checks (the matcher handles no secrets).
 
 CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs the tests on every pull request, on every push to `main` and once a week, with Nim 1.6.x (the oldest version the package claims) and the stable Nim, on Linux. [tools/check_junit.py](tools/check_junit.py) reads the JUnit XML and fails the job when the report is missing, is not closed, has fewer than 30 cases, or has a failure, an error or a skipped case. The report is kept as a build artifact. On GitHub (2026-12-17, pull requests 2 to 5) the test jobs pass on Nim 1.6.x and on the stable Nim; the `analyze` job runs nimalyzer (see CONTRIBUTING.md).
 

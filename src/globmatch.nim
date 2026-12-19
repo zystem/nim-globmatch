@@ -27,6 +27,7 @@
 ## ``*(a|b)``     any number of them
 ## ``+(a|b)``     one or more of them
 ## ``!(a|b)``     anything within a segment that is none of them
+## ``!pattern``   in a list (`globMatchList`): an exclusion
 ## ``\x``         the character ``x`` itself
 ## =============  =========================================================
 ##
@@ -83,6 +84,11 @@ type
     ## A compiled pattern. Compile once with `compileGlob`, match many times.
     alts: seq[seq[Token]]
     opts: GlobOptions
+
+  GlobSet* = object
+    ## Include and exclude patterns compiled by `compileGlobSet`.
+    includes: seq[Glob]
+    excludes: seq[Glob]
 
 const
   maxAlternatives* = 1024
@@ -593,6 +599,39 @@ proc globMatchAny*(patterns: openArray[string], s: string,
   for p in patterns:
     if globMatch(p, s, opts): return true
   false
+
+proc compileGlobSet*(patterns: openArray[string],
+                     opts: GlobOptions = {}): GlobSet =
+  ## Compile a list of patterns. A pattern that starts with ``!`` is an
+  ## exclusion (``!*.c``); a leading ``!(`` is a group, not an exclusion
+  ## (unless `goNoExtglob`), and ``\!`` is a literal ``!``. Raises `GlobError`
+  ## for a pattern that cannot be used.
+  for p in patterns:
+    let negated = p.len > 0 and p[0] == '!' and
+      not (goNoExtglob notin opts and p.len > 1 and p[1] == '(')
+    if negated:
+      result.excludes.add compileGlob(p[1 .. ^1], opts)
+    else:
+      result.includes.add compileGlob(p, opts)
+
+proc match*(g: GlobSet, s: string): bool =
+  ## True when `s` matches at least one include pattern (any string, when
+  ## there is none) and no exclude pattern. The order of the list does not
+  ## matter.
+  var included = g.includes.len == 0
+  for inc in g.includes:
+    if inc.match(s):
+      included = true
+      break
+  if not included: return false
+  for exc in g.excludes:
+    if exc.match(s): return false
+  true
+
+proc globMatchList*(patterns: openArray[string], s: string,
+                    opts: GlobOptions = {}): bool =
+  ## `compileGlobSet(patterns, opts).match(s)`: includes and ``!`` excludes.
+  compileGlobSet(patterns, opts).match(s)
 
 proc globEscape*(s: string): string =
   ## `s` with every special character escaped, so that as a pattern it

@@ -314,6 +314,42 @@ suite "api":
     check not globMatchAny(["*.c", "*.h"], "x.o")
     check not globMatchAny(newSeq[string](), "x")
 
+suite "exclusions":
+  test "include and exclude":
+    check globMatchList(["**/*.nim", "!**/test_*"], "src/a.nim")
+    check not globMatchList(["**/*.nim", "!**/test_*"], "src/test_a.nim")
+    check not globMatchList(["**/*.nim", "!**/test_*"], "src/a.c")
+  test "order does not matter":
+    check not globMatchList(["!**/test_*", "**/*.nim"], "src/test_a.nim")
+    check globMatchList(["!**/test_*", "**/*.nim"], "src/a.nim")
+  test "only exclusions: everything else matches":
+    check globMatchList(["!*.c"], "x.h")
+    check not globMatchList(["!*.c"], "x.c")
+    check globMatchList(["!*.c", "!*.h"], "x.nim")
+    check not globMatchList(["!*.c", "!*.h"], "x.h")
+  test "no patterns: everything matches":
+    check globMatchList(newSeq[string](), "x")
+  test "several includes and excludes":
+    let g = compileGlobSet(["*.c", "*.h", "!gen_*", "!*_old.*"])
+    check g.match("a.c")
+    check g.match("a.h")
+    check not g.match("gen_a.c")
+    check not g.match("a_old.h")
+    check not g.match("a.o")
+  test "a group or an escape is not an exclusion":
+    check globMatchList(["!(a)b"], "xb")
+    check not globMatchList(["!(a)b"], "ab")
+    check globMatchList(["\\!a"], "!a")
+    check not globMatchList(["\\!a"], "a")
+    check not globMatchList(["!(a)"], "(a)", {goNoExtglob})   # an exclusion then
+    check globMatchList(["!(a)"], "x", {goNoExtglob})
+  test "options apply to every pattern":
+    check not globMatchList(["*.NIM", "!A*"], "a.nim", {})
+    check not globMatchList(["*.NIM", "!A*"], "a.nim", {goIgnoreCase})
+    check globMatchList(["*.NIM", "!B*"], "a.nim", {goIgnoreCase})
+  test "bad pattern raises":
+    expect GlobError: discard compileGlobSet(["a", "![z-a]"])
+
 proc refMatch(p, s: string, i = 0, j = 0): bool =
   ## A plain recursive reference for patterns made of a, b, /, ? and *.
   if i == p.len: return j == s.len

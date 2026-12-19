@@ -40,6 +40,8 @@ proc LLVMFuzzerTestOneInput(data: ptr UncheckedArray[byte], size: csize_t): cint
   for i in sep + 1 ..< n: subject[i - sep - 1] = char(data[i])
 
   try:
+    if pattern.len > 0 and pattern[0] != '!':
+      doAssert globMatchList([pattern], subject, o) == globMatch(pattern, subject, o)
     let g = compileGlob(pattern, o)
     let a = g.match(subject)
     doAssert a == g.match(subject)

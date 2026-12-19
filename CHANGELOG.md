@@ -11,6 +11,7 @@ Each release lists the vulnerabilities it fixes that were publicly known. None s
 ### Added
 
 - Extended groups `@(a|b)`, `?(a|b)`, `*(a|b)`, `+(a|b)`, `!(a|b)` (nesting up to `maxExtDepth` = 3), and the option `goNoExtglob`.
+- `globMatchList`, `compileGlobSet` and `GlobSet`: a list of patterns where a pattern that starts with `!` is an exclusion.
 - Integer ranges in braces: `{1..3}`, `{3..1}`, `{01..10}`, `{1..10..3}`.
 
 ### Changed
