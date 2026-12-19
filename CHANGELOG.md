@@ -6,6 +6,19 @@ Each release lists the vulnerabilities it fixes that were publicly known. None s
 
 ## [Unreleased]
 
+## [0.2.0] - unreleased
+
+### Added
+
+- Extended groups `@(a|b)`, `?(a|b)`, `*(a|b)`, `+(a|b)`, `!(a|b)` (nesting up to `maxExtDepth` = 3), and the option `goNoExtglob`.
+- Integer ranges in braces: `{1..3}`, `{3..1}`, `{01..10}`, `{1..10..3}`.
+
+### Changed
+
+- **Breaking:** `src/**` now also matches `src` itself (it did not).
+- **Breaking:** `@(`, `?(`, `*(`, `+(` and `!(` followed by a closed `)` are groups (they were plain characters before); `goNoExtglob` brings the old meaning back.
+- **Breaking:** `**` inside a path segment (`a**b`, `**x`, `x**`) now matches any characters including `/` (it was the same as `*`). `**/` and `/**` as a whole segment are as before; `goNoGlobstar` still makes `**` a plain `*`. A leading dot is still not matched without `goMatchDot`.
+
 ## [0.1.1] - 2026-12-17
 
 No change in the library code; the tag is signed from this release on (see `docs/releasing.md`; `v0.1.0` is not signed).

@@ -6,7 +6,7 @@
 ##   * compileGlob raises only GlobError, never another exception or a crash;
 ##   * a compiled pattern and globMatch give the same answer, twice;
 ##   * globEscape(s) as a pattern matches s itself, with every option;
-##   * "**" with goMatchDot matches any string.
+##   * "**" with goMatchDot matches any string, and "a**b" matches "a" & s & "b".
 ## It is the plain form of a target for a matcher with no second
 ## implementation; a differential target against a reference is in the tests.
 import globmatch
@@ -49,4 +49,14 @@ proc LLVMFuzzerTestOneInput(data: ptr UncheckedArray[byte], size: csize_t): cint
 
   doAssert globMatch(globEscape(subject), subject, o)
   doAssert globMatch("**", subject, {goMatchDot})
+  doAssert globMatch("a**b", "a" & subject & "b", {goMatchDot})
+  doAssert globMatch("@(" & globEscape(subject) & "|x)", subject)
+  doAssert globMatch("*(" & globEscape(subject) & ")", subject)
+  doAssert globMatch("*(" & globEscape(subject) & ")", "")
+  var ascii = true
+  for c in subject:
+    if ord(c) >= 0x80: ascii = false
+  # a doubled invalid UTF-8 string can decode differently from its halves
+  if ascii:
+    doAssert globMatch("*(" & globEscape(subject) & ")", subject & subject)
   0

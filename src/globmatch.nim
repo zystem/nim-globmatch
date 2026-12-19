@@ -2,8 +2,11 @@
 ##
 ## No C library, no regular expressions, no recursion over the pattern: a
 ## pattern is compiled into tokens and matched with a table over the input,
-## so the time is O(tokens * input length) for every pattern. A pattern such as
-## ``a*a*a*a*a*b`` cannot make the matcher run for ever.
+## so the time is O(tokens * input length) for a pattern without ``@(...)``-style
+## groups. A pattern such as ``a*a*a*a*a*b`` cannot make the matcher run for ever.
+## A group runs its own tokens for each start, so the time grows with the
+## input length to the power of the nesting depth plus one, and the depth is
+## limited by `maxExtDepth`.
 ##
 ## Syntax:
 ##
@@ -11,12 +14,19 @@
 ## ``?``          one character (a whole UTF-8 sequence), never ``/``
 ## ``*``          zero or more characters, never ``/``
 ## ``**/``        zero or more directories (only as a whole path segment)
-## ``/**``        everything below (only as a whole last path segment)
+## ``/**``        the directory and everything below (only as a whole last
+##                path segment): ``src/**`` matches ``src``, ``src/`` and ``src/a/b``
 ## ``[abc]``      one character of the set; ranges ``[a-z]``
 ## ``[!abc]``     one character not in the set (``[^abc]`` is the same)
 ## ``[[:digit:]]``  a POSIX class: alpha digit alnum upper lower space
 ##                punct xdigit
 ## ``{a,b}``      alternatives; they may be nested: ``{a,b{c,d}}``
+## ``{1..3}``     a range of integers: ``{3..1}``, ``{01..10}``, ``{1..10..3}``
+## ``@(a|b)``     exactly one of the alternatives
+## ``?(a|b)``     none or one of them
+## ``*(a|b)``     any number of them
+## ``+(a|b)``     one or more of them
+## ``!(a|b)``     anything within a segment that is none of them
 ## ``\x``         the character ``x`` itself
 ## =============  =========================================================
 ##
@@ -25,7 +35,8 @@
 ## * ``?``, ``*`` and a class never match ``/``, and they do not match a dot
 ##   at the start of a path segment unless ``goMatchDot`` is set. A dot written
 ##   in the pattern always matches.
-## * ``**`` that is not a whole path segment (``a**b``) is the same as ``*``.
+## * ``**`` that is not a whole path segment (``a**b``, ``**x``, ``x**``) matches any
+##   characters, ``/`` included (it still does not match a leading dot).
 ## * An unterminated ``[`` or ``{`` and a ``{...}`` without a comma are plain
 ##   characters.
 ## * Matching is on the whole string, not on a part of it.
@@ -39,6 +50,7 @@ type
     goIgnoreCase  ## compare letters without regard to case (Unicode simple case)
     goNoBraces    ## ``{a,b}`` is not special
     goNoGlobstar  ## ``**`` is the same as ``*``
+    goNoExtglob   ## ``@(a|b)``, ``!(a)``, ``?(a)``, ``*(a)``, ``+(a)`` are not special
 
   GlobOptions* = set[GlobOption]
     ## The settings of a match; the default `{}` is the plain shell-style rules.
@@ -49,7 +61,8 @@ type
     ## of ``{a,b}``.
 
   TokKind = enum
-    tkLit, tkAny, tkClass, tkStar, tkGlobDirs, tkGlobRest
+    tkLit, tkAny, tkClass, tkStar, tkDeepStar, tkGlobDirs, tkGlobRest,
+    tkGlobTail, tkExt
 
   ClassItem = tuple[lo, hi: int]
 
@@ -60,6 +73,9 @@ type
     of tkClass:
       items: seq[ClassItem]
       negate: bool
+    of tkExt:
+      mode: char            ## one of @ ! ? * +
+      alts: seq[seq[Token]]
     else:
       discard
 
@@ -70,7 +86,10 @@ type
 
 const
   maxAlternatives* = 1024
-    ## The largest number of patterns that ``{a,b}`` may expand to.
+    ## The largest number of patterns that ``{a,b}`` and ``{1..9}`` may expand to.
+  maxExtDepth* = 3
+    ## The deepest nesting of ``@(...)``-style groups; each level makes the
+    ## matching time one power of the input length larger.
 
 # ---------------------------------------------------------------- UTF-8
 
@@ -124,6 +143,37 @@ proc classEnd(p: string, start: int): int =
     inc j
   -1
 
+proc numericRange(inner: string): seq[string] =
+  ## The numbers of ``{1..3}``, ``{3..1}``, ``{01..10}`` or ``{1..10..2}``
+  ## (`inner` is the text between the braces), or nothing when `inner` is not
+  ## such a range. A leading zero in either end pads every number to the same
+  ## width. Raises `GlobError` when the range is longer than `maxAlternatives`.
+  let parts = inner.split("..")
+  if parts.len notin {2, 3}: return
+  var nums: seq[int]
+  var width = 0
+  var padded = false
+  for k, part in parts:
+    var d = part
+    if d.len > 0 and d[0] == '-': d = d[1 .. ^1]
+    if d.len == 0 or d.len > 9 or not d.allCharsInSet(Digits): return
+    if k < 2:
+      width = max(width, part.len)
+      if d.len > 1 and d[0] == '0': padded = true
+    nums.add parseInt(part)
+  let step = if nums.len == 3: abs(nums[2]) else: 1
+  if step == 0: return
+  let count = abs(nums[1] - nums[0]) div step + 1
+  if count > maxAlternatives:
+    raise newException(GlobError,
+      "the range expands to more than " & $maxAlternatives & " alternatives")
+  var v = nums[0]
+  for _ in 0 ..< count:
+    var text = $abs(v)
+    if padded: text = text.align(width - (if v < 0: 1 else: 0), '0')
+    result.add (if v < 0: "-" & text else: text)
+    v += (if nums[1] >= nums[0]: step else: -step)
+
 proc expandBraces(p: string, count: var int): seq[string] =
   ## Expand every top-level ``{a,b}`` of `p`, nested ones too; `count` is the
   ## number of results so far, and `maxAlternatives` is the limit.
@@ -159,6 +209,15 @@ proc expandBraces(p: string, count: var int): seq[string] =
         else:
           discard
         inc j
+      var numbers: seq[string]
+      if j < p.len and depth == 0 and commas.len == 0:
+        numbers = numericRange(p[i + 1 ..< j])
+      if numbers.len > 0:
+        let prefix = p[0 ..< i]
+        let suffix = p[j + 1 .. ^1]
+        for num in numbers:
+          result.add expandBraces(prefix & num & suffix, count)
+        return
       if j < p.len and depth == 0 and commas.len > 0:
         let prefix = p[0 ..< i]
         let suffix = p[j + 1 .. ^1]
@@ -237,10 +296,54 @@ proc fold(c: int, opts: GlobOptions): int =
   ## The character `c` as it is compared: in lower case with `goIgnoreCase`.
   if goIgnoreCase in opts: int(toLower(Rune(c))) else: c
 
-proc tokenize(p: string, opts: GlobOptions): seq[Token] =
+proc extClose(p: string, open: int, bars: var seq[int]): int =
+  ## The index of the ``)`` that closes the ``(`` at `open`, or -1. `bars`
+  ## gets the indexes of the ``|`` of the top level.
+  var depth = 1
+  var j = open + 1
+  while j < p.len:
+    case p[j]
+    of '\\':
+      j += 2
+      continue
+    of '[':
+      let e = classEnd(p, j)
+      if e >= 0:
+        j = e + 1
+        continue
+    of '(':
+      inc depth
+    of ')':
+      dec depth
+      if depth == 0: return j
+    of '|':
+      if depth == 1: bars.add j
+    else:
+      discard
+    inc j
+  -1
+
+proc tokenize(p: string, opts: GlobOptions, depth = 0): seq[Token] =
   ## Turn one pattern, with no braces left, into tokens.
   var i = 0
   while i < p.len:
+    if goNoExtglob notin opts and p[i] in {'@', '!', '?', '*', '+'} and
+       i + 1 < p.len and p[i + 1] == '(':
+      var bars: seq[int]
+      let c = extClose(p, i + 1, bars)
+      if c >= 0:
+        if depth >= maxExtDepth:
+          raise newException(GlobError,
+            "groups such as @(...) are nested more than " & $maxExtDepth & " deep")
+        var tok = Token(kind: tkExt, mode: p[i])
+        var b = i + 2
+        bars.add c
+        for e in bars:
+          tok.alts.add tokenize(p[b ..< e], opts, depth + 1)
+          b = e + 1
+        result.add tok
+        i = c + 1
+        continue
     case p[i]
     of '\\':
       if i + 1 < p.len: inc i
@@ -259,13 +362,21 @@ proc tokenize(p: string, opts: GlobOptions): seq[Token] =
         inc i
       if n >= 2 and segStart and goNoGlobstar notin opts:
         if i == p.len:
-          result.add Token(kind: tkGlobRest)
+          if result.len >= 2:
+            # "dir/**" also matches "dir" itself: drop the slash
+            result.setLen(result.len - 1)
+            result.add Token(kind: tkGlobTail)
+          else:
+            result.add Token(kind: tkGlobRest)
           continue
         elif p[i] == '/':
           inc i
           result.add Token(kind: tkGlobDirs)
           continue
-      result.add Token(kind: tkStar)
+      if n >= 2 and goNoGlobstar notin opts:
+        result.add Token(kind: tkDeepStar)   # ** inside a segment: crosses /
+      else:
+        result.add Token(kind: tkStar)
     of '[':
       let e = classEnd(p, i)
       if e < 0:
@@ -309,62 +420,161 @@ proc classHas(t: Token, r: Rune, ignoreCase: bool): bool =
       break
   hit != t.negate
 
-proc matchTokens(toks: seq[Token], s: string, opts: GlobOptions): bool =
-  ## Match the whole of `s` with `toks`. `cur[i]` says that the tokens so far
-  ## can end exactly at byte `i`; each token makes the next row from it, so the
-  ## time is tokens times length.
-  let n = s.len
+proc runTokens(toks: seq[Token], s: string, opts: GlobOptions,
+               init: seq[bool]): seq[bool]
+  ## Forward declaration, see below: the end positions of `toks` that start
+  ## at the positions marked in `init`.
+
+proc extEnds(t: Token, s: string, opts: GlobOptions, i: int): seq[bool] =
+  ## The positions where one occurrence of the group `t` that starts at byte
+  ## `i` can end (for ``!`` the group is not the one that is matched).
+  result = newSeq[bool](s.len + 1)
+  var init = newSeq[bool](s.len + 1)
+  init[i] = true
+  for alt in t.alts:
+    let r = runTokens(alt, s, opts, init)
+    for k in 0 .. s.len:
+      if r[k]: result[k] = true
+
+proc stepChar(t: Token, s: string, opts: GlobOptions,
+              cur: seq[bool], nxt: var seq[bool]) =
+  ## A literal, ``?`` or class: one character from each marked start.
   let dots = goMatchDot in opts
   let ic = goIgnoreCase in opts
-  var cur = newSeq[bool](n + 1)
+  var i = 0
+  while i < s.len:
+    let (rc, w) = decode(s, i)
+    if cur[i]:
+      let r = Rune(rc)
+      var ok = false
+      case t.kind
+      of tkLit:
+        ok = (if ic: int(toLower(r)) else: int(r)) == t.ch
+      of tkAny:
+        ok = s[i] != '/' and (dots or not leadingDot(s, i))
+      else:
+        ok = s[i] != '/' and (dots or not leadingDot(s, i)) and
+             classHas(t, r, ic)
+      if ok: nxt[i + w] = true
+    i += w
+
+proc stepStar(t: Token, s: string, opts: GlobOptions,
+              cur: seq[bool], nxt: var seq[bool]) =
+  ## ``*``, ``**`` inside a segment, a trailing ``/**`` and ``dir/**``.
+  let n = s.len
+  let dots = goMatchDot in opts
+  var src = cur
+  if t.kind == tkGlobTail:
+    # "dir/**": the directory itself, or a slash and everything below
+    src = newSeq[bool](n + 1)
+    for i in 0 ..< n:
+      if cur[i] and s[i] == '/': src[i + 1] = true
+    for i in 0 .. n:
+      if cur[i]: nxt[i] = true
+  var active = false
+  var i = 0
+  while true:
+    if src[i]: active = true
+    if active: nxt[i] = true
+    if i >= n: break
+    if active and ((t.kind == tkStar and s[i] == '/') or
+                   (not dots and leadingDot(s, i))):
+      active = false
+    i += decode(s, i).w
+
+proc stepDirs(s: string, opts: GlobOptions, cur: seq[bool],
+              nxt: var seq[bool]) =
+  ## ``**/`` as a whole segment: zero or more directories.
+  let n = s.len
+  let dots = goMatchDot in opts
+  for i in 0 ..< n:
+    if cur[i]: nxt[i] = true
+    if nxt[i] and s[i] != '/' and (dots or s[i] != '.'):
+      let q = s.find('/', i)
+      if q > i: nxt[q + 1] = true
+  if cur[n]: nxt[n] = true
+
+proc stepNot(t: Token, s: string, opts: GlobOptions, cur: seq[bool],
+             nxt: var seq[bool]) =
+  ## ``!(a|b)``: any text of one segment that is not one of the alternatives.
+  let dots = goMatchDot in opts
+  for i in 0 .. s.len:
+    if not cur[i]: continue
+    let m = extEnds(t, s, opts, i)
+    var e = i
+    while true:
+      if not m[e]: nxt[e] = true
+      if e >= s.len or s[e] == '/' or
+         (e == i and not dots and leadingDot(s, i)): break
+      e += decode(s, e).w
+
+proc stepRepeat(t: Token, s: string, opts: GlobOptions, cur: seq[bool],
+                nxt: var seq[bool]) =
+  ## ``*(a)`` and ``+(a)``: every start is tried once.
+  let n = s.len
+  var done = newSeq[bool](n + 1)
+  var work: seq[int]
+  for i in 0 .. n:
+    if cur[i]:
+      if t.mode == '*': nxt[i] = true
+      done[i] = true
+      work.add i
+  while work.len > 0:
+    let m = extEnds(t, s, opts, work.pop())
+    for k in 0 .. n:
+      if m[k]:
+        nxt[k] = true
+        if not done[k]:
+          done[k] = true
+          work.add k
+
+proc stepExt(t: Token, s: string, opts: GlobOptions, cur: seq[bool],
+             nxt: var seq[bool]) =
+  ## A group ``@(a|b)``, ``?(a|b)``, ``*(a|b)``, ``+(a|b)`` or ``!(a|b)``.
+  case t.mode
+  of '!':
+    stepNot(t, s, opts, cur, nxt)
+  of '@', '?':
+    for i in 0 .. s.len:
+      if not cur[i]: continue
+      if t.mode == '?': nxt[i] = true
+      let m = extEnds(t, s, opts, i)
+      for k in 0 .. s.len:
+        if m[k]: nxt[k] = true
+  else:
+    stepRepeat(t, s, opts, cur, nxt)
+
+proc runTokens(toks: seq[Token], s: string, opts: GlobOptions,
+               init: seq[bool]): seq[bool] =
+  ## `init[i]` says that the match may start at byte `i`; the result says at
+  ## which bytes the tokens can end. Each token makes the next row from the
+  ## present one, so the time is tokens times length (a group ``@(..)`` adds
+  ## one run of its own tokens for each start).
+  let n = s.len
+  var cur = init
   var nxt = newSeq[bool](n + 1)
-  cur[0] = true
   for t in toks:
     for k in 0 .. n: nxt[k] = false
     case t.kind
-    of tkLit, tkAny, tkClass:
-      var i = 0
-      while i < n:
-        let (rc, w) = decode(s, i)
-        if cur[i]:
-          let r = Rune(rc)
-          var ok = false
-          case t.kind
-          of tkLit:
-            ok = (if ic: int(toLower(r)) else: int(r)) == t.ch
-          of tkAny:
-            ok = s[i] != '/' and (dots or not leadingDot(s, i))
-          else:
-            ok = s[i] != '/' and (dots or not leadingDot(s, i)) and
-                 classHas(t, r, ic)
-          if ok: nxt[i + w] = true
-        i += w
-    of tkStar, tkGlobRest:
-      var active = false
-      var i = 0
-      while true:
-        if cur[i]: active = true
-        if active: nxt[i] = true
-        if i >= n: break
-        if active and ((t.kind == tkStar and s[i] == '/') or
-                       (not dots and leadingDot(s, i))):
-          active = false
-        i += decode(s, i).w
-    of tkGlobDirs:
-      for i in 0 ..< n:
-        if cur[i]: nxt[i] = true
-        if nxt[i] and s[i] != '/' and (dots or s[i] != '.'):
-          let q = s.find('/', i)
-          if q > i: nxt[q + 1] = true
-      if cur[n]: nxt[n] = true
+    of tkLit, tkAny, tkClass: stepChar(t, s, opts, cur, nxt)
+    of tkStar, tkDeepStar, tkGlobRest, tkGlobTail:
+      stepStar(t, s, opts, cur, nxt)
+    of tkGlobDirs: stepDirs(s, opts, cur, nxt)
+    of tkExt: stepExt(t, s, opts, cur, nxt)
     swap(cur, nxt)
     var any = false
     for k in 0 .. n:
       if cur[k]:
         any = true
         break
-    if not any: return false
-  cur[n]
+    if not any: return newSeq[bool](n + 1)
+  cur
+
+proc matchTokens(toks: seq[Token], s: string, opts: GlobOptions): bool =
+  ## Match the whole of `s` with `toks`.
+  var init = newSeq[bool](s.len + 1)
+  init[0] = true
+  runTokens(toks, s, opts, init)[s.len]
 
 proc match*(g: Glob, s: string): bool =
   ## True when the whole string `s` matches the compiled pattern.
@@ -388,5 +598,6 @@ proc globEscape*(s: string): string =
   ## `s` with every special character escaped, so that as a pattern it
   ## matches only `s` itself.
   for c in s:
-    if c in {'\\', '*', '?', '[', ']', '{', '}', ','}: result.add '\\'
+    if c in {'\\', '*', '?', '[', ']', '{', '}', ',', '(', ')', '|', '@', '!', '+'}:
+      result.add '\\'
     result.add c

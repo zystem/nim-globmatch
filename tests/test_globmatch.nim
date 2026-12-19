@@ -117,7 +117,8 @@ suite "escapes":
     yes "\\{a,b}", "{a,b}"
     yes "a\\\\b", "a\\b"
   test "globEscape":
-    for s in ["a*b", "x[1]", "{a,b}", "q?", "back\\slash", "plain", "a,b"]:
+    for s in ["a*b", "x[1]", "{a,b}", "q?", "back\\slash", "plain", "a,b",
+              "@(a|b)", "!(x)", "+(a)", ")", "a)b|c"]:
       check globMatch(globEscape(s), s)
     no globEscape("a*b"), "axb"
 
@@ -134,20 +135,31 @@ suite "globstar":
     yes "**/a", "x/y/a"
     no "**/a", "xa"
     no "**/a", "x/ya"
-  test "at the end needs the slash before it":
+  test "at the end: the directory itself and everything below":
     yes "src/**", "src/a"
     yes "src/**", "src/a/b/c"
     yes "src/**", "src/"
-    no "src/**", "src"
+    yes "src/**", "src"
     no "src/**", "srcx/a"
+    no "src/**", "srcx"
+    no "src/**", "src/.git/x"
+    yes "src/**", "src/.git/x", {goMatchDot}
+    yes "/**", "/a/b"
+    no "/**", "a"
   test "alone":
     yes "**", ""
     yes "**", "a/b/c"
-  test "inside a segment it is a star":
+  test "inside a segment it matches any characters, slash included":
     yes "a**b", "axxb"
-    no "a**b", "ax/xb"
-    yes "a**/b", "ax/b"   # a** is a star, then the literal /b
-    no "a**/b", "ax/y/b"
+    yes "a**b", "a/b"
+    yes "a**b", "ax/y/zb"
+    no "a**b", "a/.x/b"       # still not a leading dot
+    yes "a**b", "a/.x/b", {goMatchDot}
+    yes "**x", "a/b/x"
+    yes "x**", "x/a/b"
+    yes "a**/b", "ax/y/b"
+    yes "src/**.nim", "src/a/b/c.nim"
+    no "a**b", "a/b", {goNoGlobstar}
   test "two globstars":
     yes "**/a/**/b", "a/b"
     yes "**/a/**/b", "x/a/y/z/b"
@@ -189,6 +201,78 @@ suite "braces":
   test "too many alternatives":
     expect GlobError:
       discard compileGlob("{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}{a,b}")
+
+suite "numeric ranges":
+  test "up, down, step, padding":
+    yes "f{1..3}", "f2"
+    no "f{1..3}", "f4"
+    yes "f{3..1}", "f1"
+    yes "f{-2..2}", "f-1"
+    yes "f{01..10}", "f07"
+    no "f{01..10}", "f7"
+    yes "f{1..10..3}", "f7"
+    no "f{1..10..3}", "f8"
+    yes "f{1..3}.{c,h}", "f3.h"
+  test "not a range stays plain":
+    yes "{a..c}", "{a..c}"
+    yes "{1..}", "{1..}"
+    yes "{1..3", "{1..3"
+    yes "{1..3..0}", "{1..3..0}"
+    yes "{1..3}", "{1..3}", {goNoBraces}
+  test "too long a range raises":
+    expect GlobError: discard compileGlob("{1..5000}")
+
+suite "extended groups":
+  test "at most one, exactly one":
+    yes "@(a|b)", "a"
+    yes "@(a|b)", "b"
+    no "@(a|b)", "c"
+    no "@(a|b)", ""
+    yes "x.@(nim|nims)", "x.nims"
+    no "x.@(nim|nims)", "x.nimble"
+    yes "?(a)b", "b"
+    yes "?(a)b", "ab"
+    no "?(a)b", "aab"
+  test "repeats":
+    yes "*(a)", ""
+    yes "*(a)", "aaa"
+    no "*(a)", "aab"
+    yes "+(a|b)", "abba"
+    no "+(a|b)", ""
+    yes "x*(ab)y", "xababy"
+    no "x*(ab)y", "xabay"
+    yes "+(a*)", "aab"
+  test "not":
+    yes "!(a)", "b"
+    yes "!(a)", ""
+    no "!(a)", "a"
+    yes "!(a)b", "xb"
+    no "!(a)b", "ab"
+    yes "!(a)b", "b"
+    yes "!(*.c).h", "x.h"
+    yes "!(a|b)", "c"
+    no "!(a|b)", "b"
+    no "!(a)", "x/y"
+    no "!(a)", ".env"
+    yes "!(a)", ".env", {goMatchDot}
+  test "nested and with other syntax":
+    yes "@(a|b@(c|d))", "bd"
+    no "@(a|b@(c|d))", "bx"
+    yes "src/**/*.@(nim|nims)", "src/a/b.nims"
+    yes "@({a,b}x|c)", "bx"
+    yes "@([0-9]|x)", "7"
+    yes "@(a|)b", "b"
+    yes "@(\\)|x)", ")" # escaped paren is a plain character
+  test "plain when not closed, or switched off":
+    yes "@(a", "@(a"
+    yes "a(b)", "a(b)"
+    yes "@(a|b)", "@(a|b)", {goNoExtglob}
+    yes "*(a)", "x(a)", {goNoExtglob}
+  test "case":
+    yes "@(Foo|BAR)", "bar", {goIgnoreCase}
+  test "nesting too deep raises":
+    expect GlobError: discard compileGlob("@(@(@(@(a))))")
+    discard compileGlob("@(@(@(a)))")
 
 suite "dots":
   test "wildcards skip a leading dot":
@@ -270,6 +354,11 @@ suite "time":
     check globMatch(pat, "a/".repeat(2000) & "x")
     var pat2 = "**/*a*/".repeat(60) & "b"
     check not globMatch(pat2, "a/".repeat(2000))
+    var pat3 = "a**".repeat(200) & "b"   # ** inside a segment, many times
+    check not globMatch(pat3, "a/".repeat(2000))
+    check globMatch(pat3, "a/".repeat(2000) & "b")
+    check not globMatch("*(a|b)*(a|b)c", "ab".repeat(300))
+    check globMatch("+(a|b)", "ab".repeat(300))
     check cpuTime() - t0 < 10.0   # a sanity bound; it takes well under 1 s
 
 junitFormatter.close()
