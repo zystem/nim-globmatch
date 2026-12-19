@@ -6,7 +6,7 @@ Each release lists the vulnerabilities it fixes that were publicly known. None s
 
 ## [Unreleased]
 
-## [0.2.0] - unreleased
+## [0.2.0] - 2026-12-19
 
 ### Added
 
@@ -19,6 +19,10 @@ Each release lists the vulnerabilities it fixes that were publicly known. None s
 - **Breaking:** `src/**` now also matches `src` itself (it did not).
 - **Breaking:** `@(`, `?(`, `*(`, `+(` and `!(` followed by a closed `)` are groups (they were plain characters before); `goNoExtglob` brings the old meaning back.
 - **Breaking:** `**` inside a path segment (`a**b`, `**x`, `x**`) now matches any characters including `/` (it was the same as `*`). `**/` and `/**` as a whole segment are as before; `goNoGlobstar` still makes `**` a plain `*`. A leading dot is still not matched without `goMatchDot`.
+
+### Security
+
+- No publicly known vulnerability was fixed in this release.
 
 ## [0.1.1] - 2026-12-17
 
