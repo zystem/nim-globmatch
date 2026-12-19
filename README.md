@@ -12,7 +12,7 @@ Do not use it:
 
 - to walk a directory: it only compares strings, it does not read the disk;
 - when you need exactly what the C library's `fnmatch()` does: see [nim-posixglob](https://github.com/zystem/nim-posixglob), a thin wrapper over it;
-- for Bash extended patterns `@(a|b)`, `!(a)`: they are not supported (see "Not supported").
+- for the `.gitignore` rule that the last line wins (see "Not supported"); `globMatchList` has exclusions, but the order does not matter.
 
 ## Try it
 
@@ -59,18 +59,22 @@ a.o false
 | `?` | one character (a whole UTF-8 sequence), never `/` |
 | `*` | zero or more characters, never `/` |
 | `**/` | zero or more directories: `src/**/x` matches `src/x` and `src/a/b/x` |
-| `/**` | everything below: `src/**` matches `src/` and `src/a/b`, but not `src` |
+| `/**` | the directory and everything below: `src/**` matches `src`, `src/` and `src/a/b` |
 | `[abc]` `[a-z]` | one character of the set or the range |
 | `[!abc]` `[^abc]` | one character not in the set |
 | `[[:digit:]]` | a POSIX class: `alpha digit alnum upper lower space punct xdigit` |
 | `{a,b}` | alternatives; they nest: `{a,b{c,d}}` |
+| `{1..3}` | integers: `{3..1}`, `{01..10}` (padded), `{1..10..3}` (step) |
+| `@(a\|b)` | exactly one of the alternatives (they nest) |
+| `?(a\|b)` `*(a\|b)` `+(a\|b)` | none or one; any number; one or more |
+| `!(a\|b)` | anything within a segment that is none of the alternatives: `!(*.c).h` |
 | `\x` | the character `x` itself |
 
 Rules:
 
 - `?`, `*` and classes never match `/`.
 - They do not match a dot at the start of a path segment (`.env`, `a/.git`) unless `goMatchDot` is set. A dot written in the pattern always matches.
-- `**` is special only as a whole path segment. `a**b` is the same as `a*b`.
+- `**` matches across `/` everywhere: as a whole segment (`**/`, `/**`) it is directories; inside a segment (`a**b`, `**x`, `x**`) it is any characters, `/` included, so `a**b` matches `a/b`. With `goNoGlobstar` it is the same as `*`.
 - An unterminated `[` or `{`, and `{a}` with no comma, are plain characters.
 - The whole string must match, not a part of it.
 - Matching is by Unicode characters; classes and ranges work on code points (`[а-я]`).
@@ -85,6 +89,7 @@ Rules:
 | `goIgnoreCase` | compare letters without regard to case (Unicode simple case folding) |
 | `goNoBraces` | `{a,b}` is not special |
 | `goNoGlobstar` | `**` is the same as `*` |
+| `goNoExtglob` | `@(a|b)`, `!(a)` and the like are plain characters |
 
 ## API
 
@@ -94,9 +99,18 @@ Rules:
 | `compileGlob(pattern, opts = {}): Glob` | compile once |
 | `match(g: Glob, s): bool` | match a compiled pattern |
 | `globMatchAny(patterns, s, opts = {}): bool` | true if any pattern matches |
+| `globMatchList(patterns, s, opts = {}): bool` | includes and `!` exclusions: see below |
+| `compileGlobSet(patterns, opts = {}): GlobSet` | compile a list once; `match(set, s)` |
 | `globEscape(s): string` | a pattern that matches only `s` |
 
-A pattern that cannot be used raises `GlobError` (a `ValueError`): an empty range such as `[z-a]`, an unknown class such as `[[:nope:]]`, or a `{a,b}` that expands to more than 1024 patterns (`maxAlternatives`). A pattern that is merely odd, such as `[abc`, is not an error.
+A list may hold exclusions: a pattern that starts with `!` (`!**/test_*`). A string matches when it matches at least one ordinary pattern and no exclusion; with only exclusions, everything else matches. The order does not matter (it is not `.gitignore`, where the last line wins). `!(a)` at the start is a group, and `\\!a` is a literal `!a`.
+
+```nim
+echo globMatchList(["**/*.nim", "!**/test_*"], "src/a.nim")        # true
+echo globMatchList(["**/*.nim", "!**/test_*"], "src/test_a.nim")   # false
+```
+
+A pattern that cannot be used raises `GlobError` (a `ValueError`): an empty range such as `[z-a]`, an unknown class such as `[[:nope:]]`, or a `{a,b}` or `{1..9}` that expands to more than 1024 patterns (`maxAlternatives`), or groups `@(...)` nested more than 3 deep (`maxExtDepth`). A pattern that is merely odd, such as `[abc`, is not an error.
 
 ## Install and dependencies
 
@@ -104,11 +118,11 @@ The package is installed with `nimble install` (above) or by adding `requires "h
 
 ## Time
 
-`{a,b}` is expanded when the pattern is compiled (at most 1024 results). Each result is matched with a table over the input, so the time is the number of tokens times the length of the input. It does not depend on how many wildcards there are. The tests include `a*a*...*b` against 5000 `a`, and 200 times `**/` followed by `x` against 2000 segments; both take well under a second.
+`{a,b}` is expanded when the pattern is compiled (at most 1024 results). Each result is matched with a table over the input, so the time is the number of tokens times the length of the input. It does not depend on how many wildcards there are. A group such as `@(a|b)` or `*(a)` runs its own tokens once for each place where it can start, so a pattern with groups takes the input length to the power of the nesting depth plus one (at most 3 deep, so at most the 4th power); the tests include `*(a|b)*(a|b)c` against 600 characters. The tests include `a*a*...*b` against 5000 `a`, and 200 times `**/` followed by `x` against 2000 segments; both take well under a second.
 
 ## Not supported
 
-`@(a|b)`, `!(a)`, `?(a)`, `*(a)`, `+(a)`; numeric ranges `{1..3}`; equivalence classes `[[=a=]]` and collating symbols `[[.a.]]`; Windows backslash as a separator. Case-insensitive matching uses simple case folding of single characters, not full folding (`ß` does not match `SS`).
+`.gitignore`'s rule that the last line wins and that a later pattern can bring back a path (use `globMatchList`: the order does not matter); letter ranges `{a..c}`; equivalence classes `[[=a=]]` and collating symbols `[[.a.]]`; Windows backslash as a separator. Case-insensitive matching uses simple case folding of single characters, not full folding (`ß` does not match `SS`).
 
 ## Tests
 
@@ -118,7 +132,7 @@ nimble test
 
 The result is written as JUnit XML to `build/junit-test_globmatch.xml` (set `GLOBMATCH_JUNIT` to choose another file). The tests cover every rule above, compare 20000 random patterns with a plain recursive reference matcher, and check the running time.
 
-Run on 2026-12-17 on Linux amd64, Nim 2.4.0: 41 test cases, 0 failures. The tests themselves are not run under AddressSanitizer; the fuzz target is (see below). Not run: other systems, constant-time checks (the matcher handles no secrets).
+Run on 2026-12-19 on Linux amd64, Nim 2.4.0: 59 test cases, 0 failures, 88.81% of the lines of `src/globmatch.nim` executed. Not run on Nim 1.6.x locally (CI does). The tests themselves are not run under AddressSanitizer; the fuzz target is (see below). Not run: other systems, constant-time checks (the matcher handles no secrets).
 
 CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs the tests on every pull request, on every push to `main` and once a week, with Nim 1.6.x (the oldest version the package claims) and the stable Nim, on Linux. [tools/check_junit.py](tools/check_junit.py) reads the JUnit XML and fails the job when the report is missing, is not closed, has fewer than 30 cases, or has a failure, an error or a skipped case. The report is kept as a build artifact. On GitHub (2026-12-17, pull requests 2 to 5) the test jobs pass on Nim 1.6.x and on the stable Nim; the `analyze` job runs nimalyzer (see CONTRIBUTING.md).
 
@@ -132,7 +146,7 @@ python3 -I tools/fuzz.py 120     # builds with nim and clang, fuzzes for 120 sec
 
 It starts from the seeds in [tests/fuzz/corpus](tests/fuzz/corpus) and the saved crashes in [tests/fuzz/crashes](tests/fuzz/crashes), and writes `build/junit-fuzz.xml`. A crash input goes to `build/fuzz-crashes/`: mend the code and add the input to `tests/fuzz/crashes/`.
 
-The first run (2026-12-17) found a real fault within seconds: a string that ends in a UTF-8 sequence cut short made the matcher read past the end. It is mended (a strict decoder: a byte that does not start a well-formed sequence is a character of its own) and has regression tests. After the fix: 363888 runs in 121 s, no crash. CI ([fuzz.yml](.github/workflows/fuzz.yml)) fuzzes 120 s on every pull request (it passed on pull requests 4 and 5) and 3 hours every week (the weekly run has not run yet: not run). Not run: OSS-Fuzz or ClusterFuzzLite, other systems.
+The first run (2026-12-17) found a real fault within seconds: a string that ends in a UTF-8 sequence cut short made the matcher read past the end. It is mended (a strict decoder: a byte that does not start a well-formed sequence is a character of its own) and has regression tests. After the fix: 363888 runs in 121 s, no crash. The second round (2026-12-19, with groups and ranges) found two things at once: `globEscape` did not escape `( ) | @ ! +`, and a fuzz invariant was wrong for doubled invalid UTF-8; both are mended and their inputs are in `tests/fuzz/crashes/`. After that: 35238 runs in 122 s, no crash. CI ([fuzz.yml](.github/workflows/fuzz.yml)) fuzzes 120 s on every pull request (it passed on pull requests 4 and 5) and 3 hours every week (the weekly run has not run yet: not run). Not run: OSS-Fuzz or ClusterFuzzLite, other systems.
 
 ## Contributing, changes, security
 
