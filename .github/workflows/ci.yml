@@ -36,6 +36,11 @@ jobs:
       - name: Check the JUnit report
         if: ${{ !cancelled() }}
         run: python3 -I tools/check_junit.py build/junit-test_globmatch.xml 30
+      - name: Tests of tools/fuzz.py
+        run: python3 -I tests/tools/test_fuzz.py
+      - name: Check the JUnit report of the tools
+        if: ${{ !cancelled() }}
+        run: python3 -I tools/check_junit.py build/junit-tools.xml 4
       - name: Example
         run: nimble example
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
