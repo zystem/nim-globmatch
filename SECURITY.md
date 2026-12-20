@@ -28,6 +28,17 @@ Only the latest release gets fixes, including security fixes. When a new release
 
 Each fixed vulnerability is published as a GitHub security advisory of this repository (with a CVE when GitHub assigns one) and named in the "Security" section of the changelog, with the versions affected and the version fixed. No vulnerability has been found so far (2026-12-17), so there is no advisory yet.
 
+## Verifying a release
+
+A release is a tag of source: the library builds no binary, so there is no file to sign or to attach. Release tags are signed with the maintainer's SSH key (`git tag -s`). `v0.1.1` and `v0.2.0` are signed; `v0.0.1` and `v0.1.0` are not. The public key is in [docs/allowed_signers](docs/allowed_signers) (ed25519, fingerprint `SHA256:lW4afK66UsIcTD4xXiwz2vutEsLvEYqYk+pTx+MuPHo`). To check a tag:
+
+```sh
+git clone https://github.com/zystem/nim-globmatch && cd nim-globmatch
+git -c gpg.ssh.allowedSignersFile=docs/allowed_signers tag -v v0.2.0
+```
+
+On 2026-12-20 this printed `Good "git" signature for zystem with ED25519 key SHA256:lW4afK66UsIcTD4xXiwz2vutEsLvEYqYk+pTx+MuPHo`, then the tag data (`tag v0.2.0`, `globmatch 0.2.0`). Compare the fingerprint with the one on the maintainer's GitHub profile when the key is listed there as a signing key: the file in the repository is only as trustworthy as the repository. More in [docs/releasing.md](docs/releasing.md).
+
 ## Secrets
 
 The project holds no secret: the workflows use only the automatic `GITHUB_TOKEN`, with the least permissions, and no key, token or password is stored in the repository or in its settings (checked 2026-12-17: 0 Actions secrets). GitHub secret scanning and push protection are on. If a secret is ever needed, it is kept only as an encrypted Actions secret, never in the tree or in a log, and it is replaced at once when it may have leaked (a report of a leaked secret goes through the private channel above). The release signing key is a private key held by the maintainer; it is never put in the repository (the public key is in [docs/allowed_signers](docs/allowed_signers)).
