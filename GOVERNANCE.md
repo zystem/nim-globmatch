@@ -47,7 +47,7 @@ The project must be able to answer issues, accept changes and release a version 
 | create and close issues, label and answer | write access | either |
 | review and merge a pull request | write access; the required checks pass (the branch protection of `main`) | either |
 | make a release | write access to push a tag; the steps in [docs/releasing.md](docs/releasing.md); the tag is signed with the key of whoever makes it | either (a second signer is added to [docs/allowed_signers](docs/allowed_signers) in a pull request) |
-| update the dependencies | Dependabot opens the pull requests; merge them | either |
+| update the dependencies | Renovate opens the pull requests; merge them | either |
 | change the settings of the repository, the security settings, the branch protection of `main`, give or take access, the badge entry | admin | the owner only (a personal repository has no role between write and owner) |
 | read private vulnerability reports | admin or security manager | the owner only; see [SECURITY.md](SECURITY.md) |
 
