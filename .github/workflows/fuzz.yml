@@ -33,7 +33,7 @@ jobs:
       - name: Install clang and the libFuzzer runtime
         run: sudo apt-get install -y --no-install-recommends clang libclang-rt-18-dev
       - name: Fuzz
-        run: python3 -I tools/fuzz.py "$SECONDS_TO_RUN"
+        run: python3 -I tools/fuzz.py --seconds "$SECONDS_TO_RUN"
         env:
           SECONDS_TO_RUN: ${{ github.event_name == 'pull_request' && '120' || inputs.seconds || '10800' }}
       - name: Check the JUnit report
