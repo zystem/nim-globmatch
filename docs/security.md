@@ -18,7 +18,7 @@ What the library promises about security, what it does not, and why it is believ
 | A hostile pattern uses a lot of memory | The expansion count is checked before the results are built; classes and tokens grow with the pattern only | the "too many alternatives" test |
 | A wrong answer for a documented rule | A test for each rule; a reference matcher on random patterns; the fuzz target checks that a compiled pattern and `globMatch` agree and that `globEscape(s)` matches `s` | `nimble test`, `tools/fuzz.py` |
 | A weakness in a dependency | There is none: no dependency but the Nim standard library | `globmatch.nimble` |
-| A compromised build or release | Actions are pinned by hash and updated by Dependabot; the jobs have the least permissions; the release is a tag and has no binary | `.github/workflows/`, `.github/dependabot.yml` |
+| A compromised build or release | Actions are pinned by hash and updated by Renovate; the jobs have the least permissions; the release is a tag and has no binary | `.github/workflows/`, `renovate.json` |
 
 ## Secure design principles
 

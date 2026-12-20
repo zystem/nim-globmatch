@@ -2,8 +2,8 @@
 
 RANGE is a git revision range such as origin/main..HEAD. Every commit in it
 (merge commits are skipped) must have a line "Signed-off-by: Name <email>"
-whose email is the author's or the committer's. Commits made by Dependabot
-are exempt (a bot cannot certify anything): the exemption is printed.
+whose email is the author's or the committer's. Commits made by Dependabot or
+Renovate are exempt (a bot cannot certify anything): the exemption is printed.
 Exit code 0 when all commits pass, 1 when one does not, 2 on a usage error.
 """
 import re
@@ -11,7 +11,7 @@ import subprocess
 import sys
 
 SIGNOFF = re.compile(r"^Signed-off-by: .+ <([^<>\s]+)>\s*$", re.MULTILINE)
-BOTS = {"dependabot[bot]"}
+BOTS = {"dependabot[bot]", "renovate[bot]"}
 
 
 def commits(rev_range):
