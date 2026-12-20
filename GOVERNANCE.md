@@ -25,12 +25,12 @@ The repository has one active author, so a required approval by a second person 
 
 ## Access to sensitive resources
 
-Members with access to sensitive resources (the repository settings, the releases, the bestpractices.dev entry), as of 2026-12-17:
+Members with access to sensitive resources (the repository settings, the releases, the bestpractices.dev entry), as of 2026-12-20:
 
 | Who | Access | State |
 |---|---|---|
 | [@zystem](https://github.com/zystem) | owner of the repository, signs the release tags, owns the badge entry | active |
-| [@Juliesergienko](https://github.com/Juliesergienko) | write access to the repository (invited 2026-12-17) | invitation sent, not yet accepted at the time of writing |
+| [@Juliesergienko](https://github.com/Juliesergienko) | write access to the repository (invited 2026-12-17; `gh api repos/zystem/nim-globmatch/collaborators` lists her with `push`, and no invitation is open, checked 2026-12-20) | second maintainer; has not yet made a change here |
 
 There is no secret to share: the workflows use only the automatic `GITHUB_TOKEN`, and no registry key exists. The release signing key is held by the maintainer alone (see [docs/releasing.md](docs/releasing.md)).
 
@@ -38,9 +38,22 @@ There is no secret to share: the workflows use only the automatic `GITHUB_TOKEN`
 
 A contributor is not given more than read access by default. Before anyone is given write access or more, the maintainer reads their earlier pull requests and reviews (are they careful, do they test, do they follow the code of conduct) and asks for their GitHub account to use two-factor authentication. The new access is written in the table above in a pull request, with the date. Access is taken back when a person is inactive for a year or asks for it.
 
-## Continuity
+## If one maintainer cannot go on
 
-Everything needed to run the project is in the repository and in public settings: the code, the workflows (pinned by hash), the release notes in [CHANGELOG.md](CHANGELOG.md). A second person (see the table) has write access, so she can merge pull requests, make a release and read the settings of the work, once she accepts the invitation. **She cannot change the repository settings, the branch protection or the badge entry, and she does not hold the signing key, so the project does not yet continue fully without the maintainer.** That limit is stated here because it is true; it will go away when a second person is given the owner role (the repository is moved to an organisation, or the owner role is shared) and a release key of their own is added to [docs/allowed_signers](docs/allowed_signers).
+The project must be able to answer issues, accept changes and release a version within a week of the loss of either maintainer. What each task needs, and who can do it:
+
+| Task | What it needs | Who can do it |
+|---|---|---|
+| create and close issues, label and answer | write access | either |
+| review and merge a pull request | write access; the required checks pass (the ruleset on `main`) | either |
+| make a release | write access to push a tag; the steps in [docs/releasing.md](docs/releasing.md); the tag is signed with the key of whoever makes it | either (a second signer is added to [docs/allowed_signers](docs/allowed_signers) in a pull request) |
+| update the dependencies | Dependabot opens the pull requests; merge them | either |
+| change the settings of the repository, the rulesets, the security settings, give or take access, the badge entry | admin | the owner only (a personal repository has no role between write and owner) |
+| read private vulnerability reports | admin or security manager | the owner only; see [SECURITY.md](SECURITY.md) |
+
+Nothing else is needed: the CI keeps no secret that a person could lose (only the automatic `GITHUB_TOKEN`, 0 Actions secrets), the project has no domain name or registry account, and the licence (MIT) lets anyone who has the repository carry on.
+
+If the **owner** is the one who cannot go on, the second maintainer carries on with write access as above. Taking over the settings and the badge entry needs the owner's account to be handed over or the repository to be transferred (Settings, Transfer ownership); the owner keeps the arrangement for that in a place the second maintainer can reach. Moving the project to an organisation with two owners would remove this single point; it is not planned yet. The signing key is the owner's: until a second key is added to `docs/allowed_signers`, a release made by the second maintainer would have a tag that `git tag -v` does not accept.
 
 ## Subprojects
 
