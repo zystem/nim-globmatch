@@ -4,7 +4,7 @@
 
 globmatch is a small project with one maintainer who decides. The decision rules are:
 
-- A change is merged when the required checks pass (tests on Nim 1.6.x and stable, the short fuzz run) and the maintainer agrees. Nobody else's approval is required (see "Reviews" below).
+- A change is merged when the required checks pass (tests on Nim 1.6.x and stable, the short fuzz run, the sign-off check, the dependency review, the clang static analysis; as set in the branch protection of `main` on 2026-12-20) and the maintainer agrees. Nobody else's approval is required (see "Reviews" below).
 - A change in behaviour comes with a test, a README line and a changelog line (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 - A disagreement is settled in the issue or pull request in public; the maintainer has the last word and says why.
 - The syntax and the documented time bound (tokens times length) are the contract. A change that breaks them needs a new major version and a line in the changelog.
@@ -45,10 +45,10 @@ The project must be able to answer issues, accept changes and release a version 
 | Task | What it needs | Who can do it |
 |---|---|---|
 | create and close issues, label and answer | write access | either |
-| review and merge a pull request | write access; the required checks pass (the ruleset on `main`) | either |
+| review and merge a pull request | write access; the required checks pass (the branch protection of `main`) | either |
 | make a release | write access to push a tag; the steps in [docs/releasing.md](docs/releasing.md); the tag is signed with the key of whoever makes it | either (a second signer is added to [docs/allowed_signers](docs/allowed_signers) in a pull request) |
 | update the dependencies | Dependabot opens the pull requests; merge them | either |
-| change the settings of the repository, the rulesets, the security settings, give or take access, the badge entry | admin | the owner only (a personal repository has no role between write and owner) |
+| change the settings of the repository, the security settings, the branch protection of `main`, give or take access, the badge entry | admin | the owner only (a personal repository has no role between write and owner) |
 | read private vulnerability reports | admin or security manager | the owner only; see [SECURITY.md](SECURITY.md) |
 
 Nothing else is needed: the CI keeps no secret that a person could lose (only the automatic `GITHUB_TOKEN`, 0 Actions secrets), the project has no domain name or registry account, and the licence (MIT) lets anyone who has the repository carry on.
