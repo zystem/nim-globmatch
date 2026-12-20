@@ -5,7 +5,7 @@ What is planned for the next twelve months, from 2026-12-17. It is a plan, not a
 ## Next
 
 - Keep the matcher correct and linear: every fuzz finding is mended and becomes a regression test.
-- Run the weekly 3-hour fuzz job and read its first results (it has not run yet).
+- Keep the weekly 3-hour fuzz run on the maintainer's Buildbot, then move it to CiNim, and read each result.
 - Reach the OpenSSF Best Practices silver level and the baseline levels (project 18313).
 - A release `0.2.0` when the next change in behaviour is ready.
 
