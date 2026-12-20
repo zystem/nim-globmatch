@@ -6,6 +6,10 @@ Each release lists the vulnerabilities it fixes that were publicly known. None s
 
 ## [Unreleased]
 
+### Changed
+
+- CI: the Scorecard, DCO, short fuzz run and release workflows are the shared workflows of zystem/ci v0.1.1 (the library's release is only its signed tag); Renovate replaces Dependabot; `tools/dco.py` is removed.
+
 ## [0.2.0] - 2026-12-19
 
 ### Added

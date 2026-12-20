@@ -44,7 +44,7 @@ It prints only the compiler's messages; the result is the report `build/junit-te
 
 ## Developer Certificate of Origin (sign-off)
 
-Every commit of a pull request carries a `Signed-off-by` line, which says that you have the right to submit the change under the MIT licence and agree to the Developer Certificate of Origin 1.1 (<https://developercertificate.org>). Add it with `git commit -s`; it looks like `Signed-off-by: Your Name <you@example.com>`, and the email must be the one of the commit's author or committer. CI runs `tools/dco.py` on every pull request and fails when a commit has no sign-off. To add it to commits you have already made: `git rebase --signoff main`, then push again. Commits of the dependency bots (Renovate, and Dependabot before it) are exempt (a bot certifies nothing); the check prints them.
+Every commit of a pull request carries a `Signed-off-by` line, which says that you have the right to submit the change under the MIT licence and agree to the Developer Certificate of Origin 1.1 (<https://developercertificate.org>). Add it with `git commit -s`; it looks like `Signed-off-by: Your Name <you@example.com>`, and the email must be the one of the commit's author or committer. CI runs the shared DCO workflow of [zystem/ci](https://github.com/zystem/ci) on every pull request and fails when a commit has no sign-off. To add it to commits you have already made: `git rebase --signoff main`, then push again. Commits of the dependency bots (Renovate, and Dependabot before it) are exempt (a bot certifies nothing); the check prints them.
 
 ## Dependencies
 
