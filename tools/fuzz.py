@@ -1,6 +1,6 @@
 """Build and run the libFuzzer target of globmatch.
 
-usage: fuzz.py --seconds N [--corpus DIR] [--crashes DIR] [--junit FILE]
+usage: fuzz.py --seconds N [--corpus DIR] [--crashes DIR] [--cache DIR] [--junit FILE]
 
 The same four flags in every repository. Builds tests/fuzz/fuzz_match.nim
 through C with clang (-fsanitize=fuzzer,address,undefined) and fuzzes it for
@@ -13,6 +13,10 @@ N seconds.
   --crashes DIR  each failing input is written to DIR/fuzz_match/. The saved
                  crashes (tests/fuzz/crashes) and the seeds are replayed
                  first. Default: build/fuzz-crashes.
+  --cache DIR    a folder that outlives the run but may be wiped at any
+                 time: the Nim compiler's cache (nimcache) goes here, nowhere
+                 else. A wiped cache only makes the next build slower. The
+                 package has no dependency to fetch. Default: build/cache.
   --junit FILE   one test case for the target, with the properties
                  seconds_requested, seconds_measured, execs, corpus_files.
                  Default: build/junit-fuzz.xml.
@@ -53,12 +57,12 @@ def check_mmap_rnd_bits() -> None:
                  "the machine sets it to 28")
 
 
-def build(binary: pathlib.Path) -> None:
+def build(binary: pathlib.Path, cache: pathlib.Path) -> None:
     subprocess.run(
         ["nim", "c", "--cc:clang", "--mm:orc", "-d:useMalloc", "-d:nosignalhandler",
          "--noMain:on", "--debugger:native", "-d:danger", "--panics:on",
          "-t:" + SAN, "-l:" + SAN,
-         "--nimcache:" + str(BUILD / "nimcache" / "fuzz"),
+         "--nimcache:" + str(cache / "nimcache"),
          "--path:" + str(ROOT / "src"), "--hints:off",
          "--out:" + str(binary), str(ROOT / "tests" / "fuzz" / "fuzz_match.nim")],
         check=True)
@@ -113,6 +117,7 @@ def main(argv: list) -> int:
     p.add_argument("--corpus", type=pathlib.Path, default=BUILD / "fuzz-corpus")
     p.add_argument("--crashes", type=pathlib.Path,
                    default=BUILD / "fuzz-crashes")
+    p.add_argument("--cache", type=pathlib.Path, default=BUILD / "cache")
     p.add_argument("--junit", type=pathlib.Path,
                    default=BUILD / "junit-fuzz.xml")
     a = p.parse_args(argv[1:])
@@ -121,7 +126,8 @@ def main(argv: list) -> int:
     check_mmap_rnd_bits()
     BUILD.mkdir(exist_ok=True)
     binary = BUILD / TARGET
-    build(binary)
+    a.cache.mkdir(parents=True, exist_ok=True)
+    build(binary, a.cache)
     corpus = a.corpus / TARGET
     crashes_out = a.crashes / TARGET
     corpus.mkdir(parents=True, exist_ok=True)
