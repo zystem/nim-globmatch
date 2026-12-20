@@ -26,6 +26,7 @@ It prints only the compiler's messages; the result is the report `build/junit-te
    nimalyzer nimalyzer.cfg           # static analysis, needs: nimble install nimalyzer@0.12.2
    python3 -I tools/static.py        # clang static analyzer on the C that Nim makes (needs nim and clang)
    python3 -I tools/fuzz.py --seconds 60       # needs clang with the libFuzzer runtime
+   python3 -I tests/tools/test_fuzz.py     # tests of tools/fuzz.py; the report is build/junit-tools.xml
    ```
 
    ```sh

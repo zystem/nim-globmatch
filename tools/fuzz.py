@@ -68,6 +68,17 @@ def build(binary: pathlib.Path, cache: pathlib.Path) -> None:
         check=True)
 
 
+def count_execs(output: str) -> int:
+    """The number of runs libFuzzer reports. A clean end prints "Done N runs";
+    a crash or a timeout ends the process before that line, so the last status
+    line ("#N<TAB>NEW ...") is the count."""
+    done = re.findall(r"^Done (\d+) runs", output, re.MULTILINE)
+    if done:
+        return int(done[-1])
+    status = re.findall(r"^#(\d+)\t", output, re.MULTILINE)
+    return int(status[-1]) if status else 0
+
+
 def count_files(folder: pathlib.Path) -> int:
     return sum(1 for p in folder.iterdir() if p.is_file())
 
@@ -147,8 +158,7 @@ def main(argv: list) -> int:
                          text=True)
     measured = time.monotonic() - t0
     sys.stdout.write(run.stdout[-4000:])
-    found = re.findall(r"Done (\d+) runs", run.stdout)
-    execs = int(found[-1]) if found else 0
+    execs = count_execs(run.stdout)
     crashes = sorted(crashes_out.iterdir())
     reason = ""
     if run.returncode != 0 or crashes:
