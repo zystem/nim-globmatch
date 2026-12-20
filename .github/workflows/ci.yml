@@ -64,6 +64,32 @@ jobs:
       - name: Static analysis
         run: ~/.nimble/bin/nimalyzer nimalyzer.cfg
 
+  static:
+    name: static (clang analyzer)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jiro4989/setup-nim-action@ffdfa74c59695df1548c2048caf44dc1c60220a3 # v2.5.2
+        with:
+          nim-version: stable
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Install clang
+        run: sudo apt-get install -y --no-install-recommends clang
+      - name: Clang static analyzer on the generated C
+        run: python3 -I tools/static.py
+      - name: Check the JUnit report
+        if: ${{ !cancelled() }}
+        run: python3 -I tools/check_junit.py build/junit-static.xml 2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: static
+          path: build/junit-static.xml
+          if-no-files-found: error
+
   coverage:
     name: coverage (80% of lines)
     runs-on: ubuntu-24.04
