@@ -7,8 +7,6 @@ on:
       seconds:
         description: "Seconds to fuzz"
         default: "10800"
-  schedule:
-    - cron: "17 3 * * 0"   # weekly, a long run
 
 permissions:
   contents: read
