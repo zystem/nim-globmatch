@@ -14,7 +14,7 @@ How a release is made, and how to check that a tag is the maintainer's. This is 
    git push origin v0.1.1
    ```
 
-3. Make the GitHub release from the tag with the notes of the changelog (`gh release create v0.1.1 --verify-tag --notes-file ...`).
+3. Nothing more to do: the push of the tag starts [release.yml](../.github/workflows/release.yml). It runs the tests, then the shared workflow `release-library.yml` of [zystem/ci](https://github.com/zystem/ci) (pinned by hash) checks that the tag is annotated, signed with a key of `docs/allowed_signers` and on `main`, and makes the GitHub release with the notes of the changelog section of that version and no files. It fails when the tag is not signed. The workflow has not made a release of this project yet: not run.
 
 The release is a tag of source: the project builds no binary, so there is nothing else to sign. No release key is stored in the repository or in the settings of GitHub.
 

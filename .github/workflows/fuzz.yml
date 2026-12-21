@@ -1,5 +1,14 @@
 name: Fuzz
 
+# The short fuzz run of a pull request (120 s) and a run out of turn
+# (workflow_dispatch, 3 hours by default) are the shared workflow
+# fuzz-pr-libfuzzer of zystem/ci (pinned by hash). It builds
+# tools/fuzz/Dockerfile (clang, libFuzzer, Nim) and runs tools/fuzz.py in it:
+# the saved crashes and the seed corpus are replayed first. The verdict is read
+# from the JUnit XML. The weekly long run, with a corpus kept between runs, is
+# on the maintainer's Buildbot (and CiNim later), not here.
+# No `paths` filter: `fuzz / tools/fuzz.py` is a required check of the branch
+# protection, and a required check that never starts blocks the pull request.
 on:
   pull_request:
   workflow_dispatch:
@@ -8,8 +17,7 @@ on:
         description: "Seconds to fuzz"
         default: "10800"
 
-permissions:
-  contents: read
+permissions: read-all
 
 concurrency:
   group: fuzz-${{ github.ref }}
@@ -17,32 +25,11 @@ concurrency:
 
 jobs:
   fuzz:
-    name: fuzz (${{ github.event_name == 'pull_request' && 'short' || 'long' }})
-    runs-on: ubuntu-24.04
-    timeout-minutes: 240
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: jiro4989/setup-nim-action@ffdfa74c59695df1548c2048caf44dc1c60220a3 # v2.5.2
-        with:
-          nim-version: stable
-          repo-token: ${{ secrets.GITHUB_TOKEN }}
-      - name: Install clang and the libFuzzer runtime
-        run: sudo apt-get install -y --no-install-recommends clang libclang-rt-18-dev
-      - name: Fuzz
-        run: python3 -I tools/fuzz.py --seconds "$SECONDS_TO_RUN"
-        env:
-          SECONDS_TO_RUN: ${{ github.event_name == 'pull_request' && '120' || inputs.seconds || '10800' }}
-      - name: Check the JUnit report
-        if: ${{ !cancelled() }}
-        run: python3 -I tools/check_junit.py build/junit-fuzz.xml 1
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: ${{ !cancelled() }}
-        with:
-          name: fuzz-results
-          path: |
-            build/junit-fuzz.xml
-            build/fuzz-crashes
-            build/fuzz-corpus
-          if-no-files-found: warn
+    permissions:
+      contents: read
+    uses: zystem/ci/.github/workflows/fuzz-pr-libfuzzer.yml@cb5dca8982178801a4f1a679f706a5150badbf60 # v0.1.1
+    with:
+      seconds: ${{ github.event_name == 'pull_request' && 120 || fromJSON(inputs.seconds) }}
+      timeout-minutes: ${{ github.event_name == 'pull_request' && 40 || 240 }}
+      dockerfile: tools/fuzz/Dockerfile
+      cache: true

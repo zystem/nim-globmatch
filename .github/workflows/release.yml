@@ -1,0 +1,24 @@
+name: release
+
+# A tag vX.Y.Z makes a release: the tests of CI, then the shared workflow
+# release-library.yml of zystem/ci checks that the tag is annotated, SSH-signed by a
+# key of docs/allowed_signers and on the default branch, and makes the GitHub release
+# with the notes of CHANGELOG.md and no files (a library is only its signed tag).
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    needs: test
+    permissions:
+      contents: write
+    uses: zystem/ci/.github/workflows/release-library.yml@cb5dca8982178801a4f1a679f706a5150badbf60 # v0.1.1
+    with:
+      allowed-signers: docs/allowed_signers
