@@ -48,7 +48,7 @@ The project holds no secret: the workflows use only the automatic `GITHUB_TOKEN`
 The package depends only on the Nim compiler and its standard library. The CI uses GitHub Actions, pinned by hash. Policy:
 
 - Each pull request is checked by the dependency review job, which fails on a known vulnerability of any severity in a dependency that the change adds or updates (it reads the dependency graph of GitHub, which covers the Actions of the workflows).
-- Renovate opens a pull request for a new version of an Action, and keeps each one pinned by hash, on Mondays before 06:00 UTC (`renovate.json`). Dependabot did this until 2026-12-21; it does not read nimble files, and Renovate was chosen instead.
+- Renovate opens a pull request for a new version of an Action, and keeps each one pinned by hash, on Mondays before 06:00 UTC (`renovate.json`). Dependabot did this until 2026-12-21; it does not read nimble files, and Renovate was chosen instead. It also keeps the base image of `tools/fuzz/Dockerfile` pinned by digest and moves the Nim version there (`ARG NIM_VERSION`) in one pull request; the `NIM_SHA256` next to it is changed by hand in that pull request, and the Docker build of the fuzz run fails at `sha256sum` until it is. Renovate has not made any update pull request yet: not run.
 - A known vulnerability (or a licence that is not compatible with MIT) in a dependency is fixed or removed within 30 days of the report, and before the next release; a release is not made while a finding is open.
 - A finding is never silenced: the check is not switched off, and a suppression needs its reason written next to it.
 - Nim itself: CI builds with Nim 1.6.x and with the stable Nim every week.
