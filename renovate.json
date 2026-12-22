@@ -1,11 +1,54 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
-    "config:recommended",
-    "helpers:pinGitHubActionDigests"
+    "config:best-practices"
   ],
   "timezone": "UTC",
   "schedule": ["before 6am on monday"],
   "commitMessagePrefix": "ci:",
-  "dependencyDashboard": false
+  "dependencyDashboard": false,
+  "packageRules": [
+    {
+      "description": "Keep the runner label (ubuntu-24.04): a new runner is a decision, not an update",
+      "matchDatasources": [
+        "github-runners"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "One pull request for the Nim of the workflows and of the Dockerfile",
+      "matchDepNames": [
+        "nim-lang/Nim"
+      ],
+      "groupName": "Nim"
+    }
+  ],
+  "customManagers": [
+    {
+      "description": "The Nim of the workflows (nim-version: \"2.2.4\")",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/(^|/)\\.github/workflows/[^/]+\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "nim-version:\\s*\"?(?<currentValue>\\d+\\.\\d+\\.\\d+)\"?"
+      ],
+      "depNameTemplate": "nim-lang/Nim",
+      "datasourceTemplate": "github-tags",
+      "extractVersionTemplate": "^v(?<version>.+)$"
+    },
+    {
+      "description": "The Nim of a Dockerfile (ARG NIM_VERSION=2.2.4)",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/(^|/)Dockerfile[^/]*$/"
+      ],
+      "matchStrings": [
+        "ARG NIM_VERSION=(?<currentValue>\\d+\\.\\d+\\.\\d+)"
+      ],
+      "depNameTemplate": "nim-lang/Nim",
+      "datasourceTemplate": "github-tags",
+      "extractVersionTemplate": "^v(?<version>.+)$"
+    }
+  ]
 }
