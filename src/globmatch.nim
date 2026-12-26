@@ -462,8 +462,11 @@ proc extEnds(t: Token, s: string, opts: GlobOptions, i: int,
   ## The positions where one occurrence of the group `t` that starts at byte
   ## `i` can end (for ``!`` the group is not the one that is matched).
   let key = (t.id, i)
-  if key in memo.ends: return memo.ends[key]
   result = newSeq[bool](s.len + 1)
+  if key in memo.ends:
+    let kept = memo.ends[key]
+    for k in 0 .. s.len: result[k] = kept[k]
+    return
   var init = newSeq[bool](s.len + 1)
   init[i] = true
   for alt in t.alts:
