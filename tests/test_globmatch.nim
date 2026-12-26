@@ -397,4 +397,18 @@ suite "time":
     check globMatch("+(a|b)", "ab".repeat(300))
     check cpuTime() - t0 < 10.0   # a sanity bound; it takes well under 1 s
 
+  test "nested groups do not take a power of the nesting of time":
+    # Before the groups kept their results, "*(*(*(a)))c" took 11 s and
+    # "+(+(+(a|b)))c" 20 s on 400 characters (found by the fuzzer on 2026-12-26;
+    # the input is in tests/fuzz/crashes/nested-groups-slow).
+    let t0 = cpuTime()
+    let s = 'a'.repeat(400) & "b"
+    check not globMatch("*(*(*(a)))c", s)
+    check not globMatch("+(+(+(a|b)))c", s)
+    check not globMatch("?(?(?(a)))c", s)
+    check globMatch("*(*(*(a)))b", s)
+    check globMatch("+(+(+(a|b)))b", s)
+    check globMatch("@(*(a)|b)*(a)b", s)
+    check cpuTime() - t0 < 2.0    # it takes about 0.1 s
+
 junitFormatter.close()
