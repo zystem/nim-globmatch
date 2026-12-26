@@ -6,6 +6,11 @@ Each release lists the vulnerabilities it fixes that were publicly known. None s
 
 ## [Unreleased]
 
+### Fixed
+
+- Nested groups were slow: `*(*(*(a)))c` took 11 s and `+(+(+(a|b)))c` 20 s on a 400-byte string, because an outer group worked out an inner group again for each start. A match now keeps what a group found for each start (up to 64 MiB), and `*(*(*(a)))c` takes 0.04 s on the same string. Found by the weekly fuzz run on CiNim on 2026-12-26 (the input is `tests/fuzz/crashes/nested-groups-slow`).
+- A pattern such as `{a,,,b}` expanded to the same pattern several times and each copy was matched; each pattern is now matched once (the answer is the same).
+
 ### Changed
 
 - CI: the Scorecard, DCO, short fuzz run and release workflows are the shared workflows of zystem/ci v0.1.2 (the library's release is only its signed tag); Renovate replaces Dependabot; `tools/dco.py` is removed.
