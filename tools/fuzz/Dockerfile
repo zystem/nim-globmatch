@@ -5,18 +5,10 @@
 FROM ubuntu:24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates curl xz-utils clang libclang-rt-18-dev python3 gcc libc6-dev \
+    && apt-get install -y --no-install-recommends ca-certificates clang libclang-rt-18-dev python3 gcc libc6-dev \
     && rm -rf /var/lib/apt/lists/*
 
-# Nim for glibc, checked against the SHA-256 that nim-lang.org publishes
-# (nim-<version>-linux_x64.tar.xz.sha256). Renovate moves NIM_VERSION in one
-# pull request; NIM_SHA256 is changed by hand in the same pull request (Renovate
-# cannot compute it, so the Docker build fails at sha256sum until it is).
-ARG NIM_VERSION=2.4.2
-ARG NIM_SHA256=0ee5b16e81852a956d4fddb4aa44b5958c645c992132fa43be45f489573ee325
-RUN curl -sSfL -o /tmp/nim.tar.xz "https://nim-lang.org/download/nim-${NIM_VERSION}-linux_x64.tar.xz" \
-    && echo "$NIM_SHA256  /tmp/nim.tar.xz" | sha256sum -c - \
-    && tar -C /opt -xJf /tmp/nim.tar.xz \
-    && rm /tmp/nim.tar.xz \
-    && ln -s "/opt/nim-${NIM_VERSION}" /opt/nim
+# Nim 2.4.2 from the mirror of the official Debian image (github.com/zystem/nim-pkg),
+# by digest. nim-lang.org is not used: it answered 522 on 2026-12-25. Renovate moves the tag and the digest.
+COPY --from=ghcr.io/zystem/nim-upstream:2.4.2@sha256:1ea3d38e4ac7d2ec0ea304c0f8ca923cdcbe3d94953dc93ccac5e3541e28ec73 /opt/nim /opt/nim
 ENV PATH=/opt/nim/bin:$PATH
