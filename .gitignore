@@ -5,3 +5,5 @@ htmldocs/
 /tests/test_globmatch
 /tests/*.xml
 /examples/basic
+__pycache__/
+*.pyc
