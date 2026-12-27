@@ -442,6 +442,19 @@ proc classHas(t: Token, r: Rune, ignoreCase: bool): bool =
       break
   hit != t.negate
 
+proc charOk(t: Token, s: string, opts: GlobOptions, i: int, rc: int): bool =
+  ## True when the character `rc` at byte `i` is accepted by the literal, ``?``
+  ## or class token `t`.
+  let r = Rune(rc)
+  case t.kind
+  of tkLit:
+    (if goIgnoreCase in opts: int(toLower(r)) else: int(r)) == t.ch
+  of tkAny:
+    s[i] != '/' and (goMatchDot in opts or not leadingDot(s, i))
+  else:
+    s[i] != '/' and (goMatchDot in opts or not leadingDot(s, i)) and
+      classHas(t, r, goIgnoreCase in opts)
+
 type
   Memo = object
     ## What one match has worked out about its groups: the end positions of
@@ -467,9 +480,16 @@ proc extEnds(t: Token, s: string, opts: GlobOptions, i: int,
     let kept = memo.ends[key]
     for k in 0 .. s.len: result[k] = kept[k]
     return
-  var init = newSeq[bool](s.len + 1)
-  init[i] = true
+  var init: seq[bool]
   for alt in t.alts:
+    # an alternative that starts with a character that is not at `i` has no
+    # end: do not run it (the run costs a row of the length of `s`)
+    if alt.len > 0 and alt[0].kind in {tkLit, tkAny, tkClass} and
+       (i >= s.len or not charOk(alt[0], s, opts, i, decode(s, i).r)):
+      continue
+    if init.len == 0:
+      init = newSeq[bool](s.len + 1)
+      init[i] = true
     let r = runTokens(alt, s, opts, init, memo)
     for k in 0 .. s.len:
       if r[k]: result[k] = true
@@ -480,23 +500,10 @@ proc extEnds(t: Token, s: string, opts: GlobOptions, i: int,
 proc stepChar(t: Token, s: string, opts: GlobOptions,
               cur: seq[bool], nxt: var seq[bool]) =
   ## A literal, ``?`` or class: one character from each marked start.
-  let dots = goMatchDot in opts
-  let ic = goIgnoreCase in opts
   var i = 0
   while i < s.len:
     let (rc, w) = decode(s, i)
-    if cur[i]:
-      let r = Rune(rc)
-      var ok = false
-      case t.kind
-      of tkLit:
-        ok = (if ic: int(toLower(r)) else: int(r)) == t.ch
-      of tkAny:
-        ok = s[i] != '/' and (dots or not leadingDot(s, i))
-      else:
-        ok = s[i] != '/' and (dots or not leadingDot(s, i)) and
-             classHas(t, r, ic)
-      if ok: nxt[i + w] = true
+    if cur[i] and charOk(t, s, opts, i, rc): nxt[i + w] = true
     i += w
 
 proc stepStar(t: Token, s: string, opts: GlobOptions,

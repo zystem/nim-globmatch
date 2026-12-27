@@ -380,6 +380,27 @@ suite "against a reference":
       check globMatch(p, s) == want
     check matched > 500   # the test really had matches to compare
 
+suite "groups that start with a character":
+  # an alternative whose first token is a character is not run at a start
+  # where that character is not found; the answers must not change
+  test "literal, ?, class and case at the start of an alternative":
+    check globMatch("@(ab|cd)e", "abe")
+    check globMatch("@(ab|cd)e", "cde")
+    check not globMatch("@(ab|cd)e", "ace")
+    check not globMatch("@(ab|cd)e", "ab")
+    check globMatch("x@(?b|[c-d]d)e", "xzbe")
+    check globMatch("x@(?b|[c-d]d)e", "xdde")
+    check not globMatch("x@(?b|[c-d]d)e", "xede")
+    check globMatch("@(AB|cd)e", "abe", {goIgnoreCase})
+    check not globMatch("@(AB|cd)e", "abe")
+    check not globMatch("@(a|b)", "")
+    check globMatch("!(a?|bc)", "ad") == false
+    check globMatch("!(a?|bc)", "xy")
+    check globMatch("?(.a|b)c", ".ac", {goMatchDot})
+    check not globMatch("?(?a|b)c", ".ac")
+    check globMatch("@(é|e)x", "éx")
+    check not globMatch("@(é|e)x", "\xc3x")
+
 suite "time":
   test "many wildcards do not take exponential time":
     let t0 = cpuTime()
