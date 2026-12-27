@@ -470,6 +470,19 @@ proc runTokens(toks: seq[Token], s: string, opts: GlobOptions,
   ## Forward declaration, see below: the end positions of `toks` that start
   ## at the positions marked in `init`.
 
+proc altStarts(alt: seq[Token], s: string, opts: GlobOptions, i: int): bool =
+  ## False when the alternative `alt` cannot have an end for the start `i`
+  ## because its first token is a character (a literal, ``?`` or a class)
+  ## that is not at `i`; true otherwise. It costs no row of the length of `s`.
+  if alt.len == 0 or alt[0].kind notin {tkLit, tkAny, tkClass}: return true
+  i < s.len and charOk(alt[0], s, opts, i, decode(s, i).r)
+
+proc noStart(t: Token, s: string, opts: GlobOptions, i: int): bool =
+  ## True when no alternative of the group `t` can start at `i`.
+  for alt in t.alts:
+    if altStarts(alt, s, opts, i): return false
+  true
+
 proc extEnds(t: Token, s: string, opts: GlobOptions, i: int,
              memo: var Memo): seq[bool] =
   ## The positions where one occurrence of the group `t` that starts at byte
@@ -482,11 +495,7 @@ proc extEnds(t: Token, s: string, opts: GlobOptions, i: int,
     return
   var init: seq[bool]
   for alt in t.alts:
-    # an alternative that starts with a character that is not at `i` has no
-    # end: do not run it (the run costs a row of the length of `s`)
-    if alt.len > 0 and alt[0].kind in {tkLit, tkAny, tkClass} and
-       (i >= s.len or not charOk(alt[0], s, opts, i, decode(s, i).r)):
-      continue
+    if not altStarts(alt, s, opts, i): continue
     if init.len == 0:
       init = newSeq[bool](s.len + 1)
       init[i] = true
@@ -545,9 +554,17 @@ proc stepDirs(s: string, opts: GlobOptions, cur: seq[bool],
 proc stepNot(t: Token, s: string, opts: GlobOptions, cur: seq[bool],
              nxt: var seq[bool], memo: var Memo) =
   ## ``!(a|b)``: any text of one segment that is not one of the alternatives.
+  ## A start where no alternative can begin gives the whole text of the
+  ## segment; those starts are done together in one pass, as for ``*``.
   let dots = goMatchDot in opts
+  var free = newSeq[bool](s.len + 1)
+  var anyFree = false
   for i in 0 .. s.len:
     if not cur[i]: continue
+    if noStart(t, s, opts, i):
+      free[i] = true
+      anyFree = true
+      continue
     let m = extEnds(t, s, opts, i, memo)
     var e = i
     while true:
@@ -555,6 +572,7 @@ proc stepNot(t: Token, s: string, opts: GlobOptions, cur: seq[bool],
       if e >= s.len or s[e] == '/' or
          (e == i and not dots and leadingDot(s, i)): break
       e += decode(s, e).w
+  if anyFree: stepStar(Token(kind: tkStar), s, opts, free, nxt)
 
 proc stepRepeat(t: Token, s: string, opts: GlobOptions, cur: seq[bool],
                 nxt: var seq[bool], memo: var Memo) =
@@ -568,7 +586,9 @@ proc stepRepeat(t: Token, s: string, opts: GlobOptions, cur: seq[bool],
       done[i] = true
       work.add i
   while work.len > 0:
-    let m = extEnds(t, s, opts, work.pop(), memo)
+    let i = work.pop()
+    if noStart(t, s, opts, i): continue
+    let m = extEnds(t, s, opts, i, memo)
     for k in 0 .. n:
       if m[k]:
         nxt[k] = true
@@ -586,6 +606,7 @@ proc stepExt(t: Token, s: string, opts: GlobOptions, cur: seq[bool],
     for i in 0 .. s.len:
       if not cur[i]: continue
       if t.mode == '?': nxt[i] = true
+      if noStart(t, s, opts, i): continue
       let m = extEnds(t, s, opts, i, memo)
       for k in 0 .. s.len:
         if m[k]: nxt[k] = true

@@ -401,6 +401,26 @@ suite "groups that start with a character":
     check globMatch("@(é|e)x", "éx")
     check not globMatch("@(é|e)x", "\xc3x")
 
+  test "! group at starts where no alternative can begin":
+    # the starts without a possible alternative are done in one pass: the
+    # segment rules (a slash ends the text, a leading dot) must stay
+    check globMatch("!(ab)c", "xc")
+    check globMatch("!(ab)c", "c")
+    check globMatch("!(ab)c", "abxc")
+    check not globMatch("!(ab)c", "abc")
+    check not globMatch("!(ab)c", "x/c")
+    check globMatch("d/!(ab)", "d/xyz")
+    check not globMatch("d/!(ab)", "d/ab")
+    check not globMatch("d/!(ab)", "d/x/y")
+    check not globMatch("!(ab)", ".x")
+    check globMatch("!(ab)", ".x", {goMatchDot})
+    check globMatch("d/!(ab)", "d/")
+    check not globMatch("!(ab)", "ab")
+    check globMatch("!(a?|[x-z]b)", "q")
+    check not globMatch("!(a?|[x-z]b)", "zb")
+    check globMatch("x!(é)y", "xzy")
+    check globMatch("x!(é)y", "x\xffy")
+
 suite "time":
   test "many wildcards do not take exponential time":
     let t0 = cpuTime()
