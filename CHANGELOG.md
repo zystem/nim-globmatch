@@ -9,6 +9,7 @@ Each release lists the vulnerabilities it fixes that were publicly known. None s
 ### Fixed
 
 - Nested groups were slow: `*(*(*(a)))c` took 11 s and `+(+(+(a|b)))c` 20 s on a 400-byte string, because an outer group worked out an inner group again for each start. A match now keeps what a group found for each start (up to 64 MiB), and `*(*(*(a)))c` takes 0.04 s on the same string. Found by the weekly fuzz run on CiNim on 2026-12-26 (the input is `tests/fuzz/crashes/nested-groups-slow`).
+- A group does not run an alternative at a start where its first character (a literal, `?` or a class) is not found. A pattern with 132 brace alternatives, each with a `!(...)` group, took 2.4 s under the sanitizers of the fuzz run and now takes 0.58 s. Found by the weekly fuzz run on CiNim on 2026-12-27 (`tests/fuzz/crashes/groups-many-alternatives-slow`).
 - A pattern such as `{a,,,b}` expanded to the same pattern several times and each copy was matched; each pattern is now matched once (the answer is the same).
 
 ### Changed
