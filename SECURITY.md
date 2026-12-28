@@ -30,7 +30,7 @@ Each fixed vulnerability is published as a GitHub security advisory of this repo
 
 ## Verifying a release
 
-A release is a tag of source: the library builds no binary, so there is no file to sign or to attach. Release tags are signed with the maintainer's SSH key (`git tag -s`). `v0.1.1` and `v0.2.0` are signed; `v0.0.1` and `v0.1.0` are not. The public key is in [docs/allowed_signers](docs/allowed_signers) (ed25519, fingerprint `SHA256:lW4afK66UsIcTD4xXiwz2vutEsLvEYqYk+pTx+MuPHo`). To check a tag:
+A release is a tag of source: the library builds no binary, so there is no file to sign or to attach. Release tags are signed with the maintainer's SSH key (`git tag -s`). `v0.1.1` and `v0.2.0` are signed; `v0.0.1` and `v0.1.0` are not. The public keys are in [docs/allowed_signers](docs/allowed_signers): the owner's (ed25519, fingerprint `SHA256:lW4afK66UsIcTD4xXiwz2vutEsLvEYqYk+pTx+MuPHo`) and the second maintainer's (ed25519, fingerprint `SHA256:CJ6sDaGpNVxXxgfEprcfe2dzmDGtEaJmmhc2vsnVSgU`; no tag has been signed with it yet: not run). To check a tag:
 
 ```sh
 git clone https://github.com/zystem/nim-globmatch && cd nim-globmatch

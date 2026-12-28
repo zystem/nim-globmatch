@@ -20,7 +20,7 @@ The release is a tag of source: the project builds no binary, so there is nothin
 
 ## Verify a tag (anyone)
 
-The public key of the maintainer is in [allowed_signers](allowed_signers). With the repository cloned:
+The public keys of the two maintainers are in [allowed_signers](allowed_signers) (the second one has the name `*`, so any tagger name is accepted; the key decides). With the repository cloned:
 
 ```sh
 git config gpg.ssh.allowedSignersFile docs/allowed_signers

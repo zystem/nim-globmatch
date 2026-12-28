@@ -46,14 +46,14 @@ The project must be able to answer issues, accept changes and release a version 
 |---|---|---|
 | create and close issues, label and answer | write access | either |
 | review and merge a pull request | write access; the required checks pass (the branch protection of `main`) | either |
-| make a release | write access to push a tag; the steps in [docs/releasing.md](docs/releasing.md); the tag is signed with the key of whoever makes it | either (a second signer is added to [docs/allowed_signers](docs/allowed_signers) in a pull request) |
+| make a release | write access to push a tag; the steps in [docs/releasing.md](docs/releasing.md); the tag is signed with the key of whoever makes it | either (the key of each is in [docs/allowed_signers](docs/allowed_signers)) |
 | update the dependencies | Renovate opens the pull requests; merge them | either |
 | change the settings of the repository, the security settings, the branch protection of `main`, give or take access, the badge entry | admin | the owner only (a personal repository has no role between write and owner) |
 | read private vulnerability reports | admin or security manager | the owner only; see [SECURITY.md](SECURITY.md) |
 
 Nothing else is needed: the CI keeps no secret that a person could lose (only the automatic `GITHUB_TOKEN`, 0 Actions secrets), the project has no domain name or registry account, and the licence (MIT) lets anyone who has the repository carry on.
 
-If the **owner** is the one who cannot go on, the second maintainer carries on with write access as above. Taking over the settings and the badge entry needs the owner's account to be handed over or the repository to be transferred (Settings, Transfer ownership); the owner keeps the arrangement for that in a place the second maintainer can reach. Moving the project to an organisation with two owners would remove this single point; it is not planned yet. The signing key is the owner's: until a second key is added to `docs/allowed_signers`, a release made by the second maintainer would have a tag that `git tag -v` does not accept.
+If the **owner** is the one who cannot go on, the second maintainer carries on with write access as above. Taking over the settings and the badge entry needs the owner's account to be handed over or the repository to be transferred (Settings, Transfer ownership); the owner keeps the arrangement for that in a place the second maintainer can reach. Moving the project to an organisation with two owners would remove this single point; it is not planned yet. The second maintainer's signing key is in `docs/allowed_signers` since 2026-12-28, so a release she makes is accepted by `git tag -v` and by the release workflow; no tag has been signed with that key yet (not run), so the first one is checked with `git tag -v` before it is relied on.
 
 ## Subprojects
 
