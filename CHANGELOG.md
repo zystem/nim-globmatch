@@ -15,6 +15,7 @@ Each release lists the vulnerabilities it fixes that were publicly known. None s
 
 ### Changed
 
+- The docs and the workflow comment say that the weekly fuzz run is on CiNim; Buildbot was removed on 2026-12-27.
 - A compiled Python file (`tools/__pycache__/fuzz.cpython-312.pyc`) was committed by mistake; it is removed from git and `__pycache__/` and `*.pyc` are ignored (the OpenSSF Scorecard check `Binary-Artifacts` found it).
 - CI: the Scorecard, DCO, short fuzz run and release workflows are the shared workflows of zystem/ci v0.1.3 (the library's release is only its signed tag); Renovate replaces Dependabot; `tools/dco.py` is removed.
 - CI: nim-analyzer (the shared workflow of zystem/ci v0.1.3, the analyser image pinned by digest there) runs on `src/globmatch.nim` on every pull request, every push to `main` and once a week; SARIF goes to code scanning. The required check is `nim-analyzer / nim-analyzer`.
