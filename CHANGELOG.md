@@ -15,6 +15,7 @@ Each release lists the vulnerabilities it fixes that were publicly known. None s
 
 ### Changed
 
+- Renovate opens its pull requests at once, not only before 6am on Monday: the `schedule` line of `renovate.json` is removed (it was copied from a template on 2026-12-24 with no reason written down).
 - The docs and the workflow comment say that the weekly fuzz run is on CiNim; Buildbot was removed on 2026-12-27.
 - `docs/allowed_signers` has the second maintainer's signing key, so a release tag signed by her is accepted by `git tag -v` and by `release.yml`. Checked with a throwaway key on 2026-12-28 that the name `*` accepts a tag; no tag has been signed with her key yet.
 - A compiled Python file (`tools/__pycache__/fuzz.cpython-312.pyc`) was committed by mistake; it is removed from git and `__pycache__/` and `*.pyc` are ignored (the OpenSSF Scorecard check `Binary-Artifacts` found it).
