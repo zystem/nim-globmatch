@@ -6,6 +6,10 @@ Each release lists the vulnerabilities it fixes that were publicly known. None s
 
 ## [Unreleased]
 
+### Added
+
+- ClusterFuzzLite builds the fuzz target (`.clusterfuzzlite/`, `tools/clusterfuzzlite.py`, workflow `cflite.yml`, address and undefined sanitizers, 120 seconds on a pull request, no corpus), so that the OpenSSF Scorecard check `Fuzzing` can see it. It is not a required check; `tools/fuzz.py` and CiNim stay the fuzz runs that decide. Tests of the build script: `tests/tools/test_clusterfuzzlite.py`.
+
 ### Fixed
 
 - Nested groups were slow: `*(*(*(a)))c` took 11 s and `+(+(+(a|b)))c` 20 s on a 400-byte string, because an outer group worked out an inner group again for each start. A match now keeps what a group found for each start (up to 64 MiB), and `*(*(*(a)))c` takes 0.04 s on the same string. Found by the weekly fuzz run on CiNim on 2026-12-26 (the input is `tests/fuzz/crashes/nested-groups-slow`).
