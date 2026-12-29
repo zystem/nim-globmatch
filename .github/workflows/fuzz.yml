@@ -6,7 +6,7 @@ name: Fuzz
 # tools/fuzz/Dockerfile (clang, libFuzzer, Nim) and runs tools/fuzz.py in it:
 # the saved crashes and the seed corpus are replayed first. The verdict is read
 # from the JUnit XML. The weekly long run, with a corpus kept between runs, is
-# on the maintainer's Buildbot (and CiNim later), not here.
+# on CiNim (fuzz-nim-globmatch-weekly), not here.
 # No `paths` filter: `fuzz / tools/fuzz.py` is a required check of the branch
 # protection, and a required check that never starts blocks the pull request.
 on:
