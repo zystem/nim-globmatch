@@ -61,11 +61,11 @@ suite "invalid UTF-8":
     yes "?", "\x80"
     yes "?", "\xFF"
     yes "\xFF", "\xFF"
-    no "[\xC3\xA9]", "\xC3"   # a class holds é, not the byte C3
+    no "[\xC3\xA9]", "\xC3" # a class holds é, not the byte C3
   test "overlong and surrogates are not characters":
     no "?", "\xC0\xAF"
     no "?", "\xED\xA0\x80"
-    yes "???", "\xED\xA0\x80"   # three stray bytes
+    yes "???", "\xED\xA0\x80" # three stray bytes
     yes "??", "\xC0\xAF"
 
 suite "classes":
@@ -104,8 +104,10 @@ suite "classes":
     yes "[abc", "[abc"
     no "[abc", "a"
   test "bad patterns raise":
-    expect GlobError: discard globMatch("[z-a]", "a")
-    expect GlobError: discard globMatch("[[:nope:]]", "a")
+    expect GlobError:
+      discard globMatch("[z-a]", "a")
+    expect GlobError:
+      discard globMatch("[[:nope:]]", "a")
 
 suite "escapes":
   test "backslash":
@@ -117,8 +119,10 @@ suite "escapes":
     yes "\\{a,b}", "{a,b}"
     yes "a\\\\b", "a\\b"
   test "globEscape":
-    for s in ["a*b", "x[1]", "{a,b}", "q?", "back\\slash", "plain", "a,b",
-              "@(a|b)", "!(x)", "+(a)", ")", "a)b|c"]:
+    for s in [
+      "a*b", "x[1]", "{a,b}", "q?", "back\\slash", "plain", "a,b", "@(a|b)", "!(x)",
+      "+(a)", ")", "a)b|c",
+    ]:
       check globMatch(globEscape(s), s)
     no globEscape("a*b"), "axb"
 
@@ -153,7 +157,7 @@ suite "globstar":
     yes "a**b", "axxb"
     yes "a**b", "a/b"
     yes "a**b", "ax/y/zb"
-    no "a**b", "a/.x/b"       # still not a leading dot
+    no "a**b", "a/.x/b" # still not a leading dot
     yes "a**b", "a/.x/b", {goMatchDot}
     yes "**x", "a/b/x"
     yes "x**", "x/a/b"
@@ -220,7 +224,8 @@ suite "numeric ranges":
     yes "{1..3..0}", "{1..3..0}"
     yes "{1..3}", "{1..3}", {goNoBraces}
   test "too long a range raises":
-    expect GlobError: discard compileGlob("{1..5000}")
+    expect GlobError:
+      discard compileGlob("{1..5000}")
 
 suite "extended groups":
   test "at most one, exactly one":
@@ -271,7 +276,8 @@ suite "extended groups":
   test "case":
     yes "@(Foo|BAR)", "bar", {goIgnoreCase}
   test "nesting too deep raises":
-    expect GlobError: discard compileGlob("@(@(@(@(a))))")
+    expect GlobError:
+      discard compileGlob("@(@(@(@(a))))")
     discard compileGlob("@(@(@(a)))")
 
 suite "dots":
@@ -341,24 +347,28 @@ suite "exclusions":
     check not globMatchList(["!(a)b"], "ab")
     check globMatchList(["\\!a"], "!a")
     check not globMatchList(["\\!a"], "a")
-    check not globMatchList(["!(a)"], "(a)", {goNoExtglob})   # an exclusion then
+    check not globMatchList(["!(a)"], "(a)", {goNoExtglob}) # an exclusion then
     check globMatchList(["!(a)"], "x", {goNoExtglob})
   test "options apply to every pattern":
     check not globMatchList(["*.NIM", "!A*"], "a.nim", {})
     check not globMatchList(["*.NIM", "!A*"], "a.nim", {goIgnoreCase})
     check globMatchList(["*.NIM", "!B*"], "a.nim", {goIgnoreCase})
   test "bad pattern raises":
-    expect GlobError: discard compileGlobSet(["a", "![z-a]"])
+    expect GlobError:
+      discard compileGlobSet(["a", "![z-a]"])
 
 proc refMatch(p, s: string, i = 0, j = 0): bool =
   ## A plain recursive reference for patterns made of a, b, /, ? and *.
-  if i == p.len: return j == s.len
+  if i == p.len:
+    return j == s.len
   case p[i]
   of '*':
     var k = j
     while true:
-      if refMatch(p, s, i + 1, k): return true
-      if k >= s.len or s[k] == '/': return false
+      if refMatch(p, s, i + 1, k):
+        return true
+      if k >= s.len or s[k] == '/':
+        return false
       inc k
   of '?':
     return j < s.len and s[j] != '/' and refMatch(p, s, i + 1, j + 1)
@@ -371,14 +381,18 @@ suite "against a reference":
     var matched = 0
     for _ in 0 ..< 20000:
       var p, s: string
-      for _ in 0 ..< rng.rand(1 .. 7): p.add "ab/?*"[rng.rand(0 .. 4)]
-      for _ in 0 ..< rng.rand(0 .. 7): s.add "ab/"[rng.rand(0 .. 2)]
+      for _ in 0 ..< rng.rand(1 .. 7):
+        p.add "ab/?*"[rng.rand(0 .. 4)]
+      for _ in 0 ..< rng.rand(0 .. 7):
+        s.add "ab/"[rng.rand(0 .. 2)]
       # "**" is a globstar in globmatch and a plain star in the reference
-      if "**" in p: continue
+      if "**" in p:
+        continue
       let want = refMatch(p, s)
-      if want: inc matched
+      if want:
+        inc matched
       check globMatch(p, s) == want
-    check matched > 500   # the test really had matches to compare
+    check matched > 500 # the test really had matches to compare
 
 suite "groups that start with a character":
   # an alternative whose first token is a character is not run at a start
@@ -431,12 +445,12 @@ suite "time":
     check globMatch(pat, "a/".repeat(2000) & "x")
     var pat2 = "**/*a*/".repeat(60) & "b"
     check not globMatch(pat2, "a/".repeat(2000))
-    var pat3 = "a**".repeat(200) & "b"   # ** inside a segment, many times
+    var pat3 = "a**".repeat(200) & "b" # ** inside a segment, many times
     check not globMatch(pat3, "a/".repeat(2000))
     check globMatch(pat3, "a/".repeat(2000) & "b")
     check not globMatch("*(a|b)*(a|b)c", "ab".repeat(300))
     check globMatch("+(a|b)", "ab".repeat(300))
-    check cpuTime() - t0 < 10.0   # a sanity bound; it takes well under 1 s
+    check cpuTime() - t0 < 10.0 # a sanity bound; it takes well under 1 s
 
   test "nested groups do not take a power of the nesting of time":
     # Before the groups kept their results, "*(*(*(a)))c" took 11 s and
@@ -452,6 +466,7 @@ suite "time":
     check globMatch("*(*(*(a)))b", s)
     check globMatch("+(+(+(a|b)))b", s)
     check globMatch("@(*(a)|b)*(a)b", s)
-    check cpuTime() - t0 < 5.0    # well under 5 s in every build; the old code is far over it
+    check cpuTime() - t0 < 5.0
+      # well under 5 s in every build; the old code is far over it
 
 junitFormatter.close()
