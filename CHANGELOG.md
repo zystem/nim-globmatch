@@ -6,6 +6,10 @@ Each release lists the vulnerabilities it fixes that were publicly known. None s
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-30
+
+No change of the public API. Groups are faster on the inputs that the weekly fuzz run found slow, and the CI is stricter (the nph code style, nim-analyzer, ClusterFuzzLite).
+
 ### Added
 
 - CI: the workflow `nph.yml` (the shared workflow of zystem/ci v0.1.5) checks that `src`, `tests` and `examples` are formatted by nph v0.7.0, on every pull request and every push to `main`; the required check is `nph / nph`. The four Nim files were formatted with nph (no change of behaviour: `nimble test` passes, the output of the library is the same).
