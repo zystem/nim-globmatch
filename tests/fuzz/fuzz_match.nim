@@ -16,17 +16,23 @@ proc NimMain() {.importc.}
 var started = false
 
 proc opts(b: byte): GlobOptions =
-  if (b and 1) != 0: result.incl goMatchDot
-  if (b and 2) != 0: result.incl goIgnoreCase
-  if (b and 4) != 0: result.incl goNoBraces
-  if (b and 8) != 0: result.incl goNoGlobstar
+  if (b and 1) != 0:
+    result.incl goMatchDot
+  if (b and 2) != 0:
+    result.incl goIgnoreCase
+  if (b and 4) != 0:
+    result.incl goNoBraces
+  if (b and 8) != 0:
+    result.incl goNoGlobstar
 
-proc LLVMFuzzerTestOneInput(data: ptr UncheckedArray[byte], size: csize_t): cint
-    {.exportc, cdecl.} =
+proc LLVMFuzzerTestOneInput(
+    data: ptr UncheckedArray[byte], size: csize_t
+): cint {.exportc, cdecl.} =
   if not started:
     NimMain()
     started = true
-  if size == 0: return 0
+  if size == 0:
+    return 0
   let n = int(size)
   let o = opts(data[0])
   var sep = n
@@ -35,9 +41,11 @@ proc LLVMFuzzerTestOneInput(data: ptr UncheckedArray[byte], size: csize_t): cint
       sep = i
       break
   var pattern = newString(max(0, sep - 1))
-  for i in 1 ..< sep: pattern[i - 1] = char(data[i])
+  for i in 1 ..< sep:
+    pattern[i - 1] = char(data[i])
   var subject = newString(max(0, n - sep - 1))
-  for i in sep + 1 ..< n: subject[i - sep - 1] = char(data[i])
+  for i in sep + 1 ..< n:
+    subject[i - sep - 1] = char(data[i])
 
   try:
     if pattern.len > 0 and pattern[0] != '!':
@@ -57,7 +65,8 @@ proc LLVMFuzzerTestOneInput(data: ptr UncheckedArray[byte], size: csize_t): cint
   doAssert globMatch("*(" & globEscape(subject) & ")", "")
   var ascii = true
   for c in subject:
-    if ord(c) >= 0x80: ascii = false
+    if ord(c) >= 0x80:
+      ascii = false
   # a doubled invalid UTF-8 string can decode differently from its halves
   if ascii:
     doAssert globMatch("*(" & globEscape(subject) & ")", subject & subject)

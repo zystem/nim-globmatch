@@ -1,0 +1,21 @@
+name: nph
+
+# The Nim files are formatted by nph, the code style of the Nim projects: the shared
+# workflow of zystem/ci (pinned by hash). nph is downloaded there at a pinned version
+# and checked by SHA-256; a file that nph would change fails the job, and there is no
+# file or rule left out. The required check is `nph / nph`.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  nph:
+    permissions:
+      contents: read
+    uses: zystem/ci/.github/workflows/nph.yml@390091a38afd23dffadd9974d1804ed102cf46e2 # v0.1.5
+    with:
+      paths: src tests examples

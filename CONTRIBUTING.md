@@ -23,6 +23,7 @@ It prints only the compiler's messages; the result is the report `build/junit-te
 
    ```sh
    nimble test                       # 41+ cases; the report is build/junit-test_globmatch.xml
+   nph src tests examples            # the code style; CI runs nph v0.7.0 (.github/workflows/nph.yml) and fails on a file it would change
    nimalyzer nimalyzer.cfg           # static analysis, needs: nimble install nimalyzer@0.12.2
    # nim-analyzer runs in CI only (.github/workflows/nim-analyzer.yml); a finding is mended in the code
    python3 -I tools/static.py        # clang static analyzer on the C that Nim makes (needs nim and clang)
