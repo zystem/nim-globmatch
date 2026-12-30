@@ -4,7 +4,7 @@
 
 globmatch is a small project with one maintainer who decides. The decision rules are:
 
-- A change is merged when the required checks pass (tests on Nim 1.6.x and stable, the short fuzz run, the sign-off check, the dependency review, the clang static analysis, nim-analyzer; as set in the branch protection of `main` on 2026-12-20; nim-analyzer was added on 2026-12-28) and the maintainer agrees. Nobody else's approval is required (see "Reviews" below).
+- A change is merged when the required checks pass (tests on Nim 1.6.x and stable, the short fuzz run, the sign-off check, the dependency review, the clang static analysis, nim-analyzer, the nph style check; as set in the branch protection of `main` on 2026-12-20; nim-analyzer was added on 2026-12-28, nph on 2026-12-30) and the maintainer agrees. Nobody else's approval is required (see "Reviews" below).
 - A change in behaviour comes with a test, a README line and a changelog line (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 - A disagreement is settled in the issue or pull request in public; the maintainer has the last word and says why.
 - The syntax and the documented time bound (tokens times length) are the contract. A change that breaks them needs a new major version and a line in the changelog.
