@@ -6,7 +6,7 @@ Each release lists the vulnerabilities it fixes that were publicly known. None s
 
 ## [Unreleased]
 
-## [0.2.1] - 2026-12-30
+## [0.2.1] - 2026-12-31
 
 No change of the public API. Groups are faster on the inputs that the weekly fuzz run found slow, and the CI is stricter (the nph code style, nim-analyzer, ClusterFuzzLite).
 
