@@ -87,6 +87,7 @@ type
       mode: char ## one of @ ! ? * +
       id: int ## the number of the group in its pattern
       alts: seq[seq[Token]]
+      plain: bool ## every alternative is characters only (literals, ``?``, classes)
     else:
       discard
 
@@ -407,6 +408,11 @@ proc tokenizeIn(p: string, opts: GlobOptions, depth: int, ids: var int): seq[Tok
         for e in bars:
           tok.alts.add tokenizeIn(p[b ..< e], opts, depth + 1, ids)
           b = e + 1
+        tok.plain = true
+        for alt in tok.alts:
+          for x in alt:
+            if x.kind notin {tkLit, tkAny, tkClass}:
+              tok.plain = false
         result.add tok
         i = c + 1
         continue
@@ -527,6 +533,18 @@ proc runTokens(
   ## Forward declaration, see below: the end positions of `toks` that start
   ## at the positions marked in `init`.
 
+proc markedRange(row: seq[bool], a, b: int): (int, int) =
+  ## The first and the last marked position of `row` between `a` and `b`;
+  ## (-1, -1) when there is none.
+  var first = -1
+  var last = -1
+  for k in a .. b:
+    if row[k]:
+      if first < 0:
+        first = k
+      last = k
+  (first, last)
+
 proc altStarts(alt: seq[Token], s: string, opts: GlobOptions, i: int): bool =
   ## False when the alternative `alt` cannot have an end for the start `i`
   ## because its first token is a character (a literal, ``?`` or a class)
@@ -542,19 +560,41 @@ proc noStart(t: Token, s: string, opts: GlobOptions, i: int): bool =
       return false
   true
 
+proc charsEnd(alt: seq[Token], s: string, opts: GlobOptions, i: int): int =
+  ## The end of the alternative `alt`, which has characters only, for the
+  ## start `i`; -1 when a character is not there. It is what `runTokens`
+  ## finds for one start, without its rows.
+  var p = i
+  for t in alt:
+    if p >= s.len:
+      return -1
+    let (rc, w) = decode(s, p)
+    if not charOk(t, s, opts, p, rc):
+      return -1
+    p += w
+  p
+
 proc extEnds(
     t: Token, s: string, opts: GlobOptions, i: int, memo: var Memo
 ): seq[bool] =
   ## The positions where one occurrence of the group `t` that starts at byte
   ## `i` can end (for ``!`` the group is not the one that is matched).
-  let key = (t.id, i)
-  result = newSeq[bool](s.len + 1)
-  if key in memo.ends:
-    let kept = memo.ends[key]
-    for k in 0 .. s.len:
-      result[k] = kept[k]
+  if t.plain:
+    # Each alternative is a string of characters: its one end is found by a
+    # walk, with no row of the length of `s` and nothing to keep.
+    result = newSeq[bool](s.len + 1)
+    for alt in t.alts:
+      if not altStarts(alt, s, opts, i):
+        continue
+      let e = charsEnd(alt, s, opts, i)
+      if e >= 0:
+        result[e] = true
     return
+  let key = (t.id, i)
+  if key in memo.ends:
+    return memo.ends[key]
   var init: seq[bool]
+  var found = false
   for alt in t.alts:
     if not altStarts(alt, s, opts, i):
       continue
@@ -562,19 +602,32 @@ proc extEnds(
       init = newSeq[bool](s.len + 1)
       init[i] = true
     let r = runTokens(alt, s, opts, init, memo)
-    for k in 0 .. s.len:
-      if r[k]:
-        result[k] = true
+    if not found:
+      result = r
+      found = true
+    else:
+      for k in 0 .. s.len:
+        if r[k]:
+          result[k] = true
+  if not found:
+    result = newSeq[bool](s.len + 1)
   if memo.bytes + s.len + 1 <= memoBudget:
     memo.bytes += s.len + 1
     memo.ends[key] = result
 
 proc stepChar(
-    t: Token, s: string, opts: GlobOptions, cur: seq[bool], nxt: var seq[bool]
+    t: Token,
+    s: string,
+    opts: GlobOptions,
+    cur: seq[bool],
+    nxt: var seq[bool],
+    lo, hi: int,
 ) =
-  ## A literal, ``?`` or class: one character from each marked start.
-  var i = 0
-  while i < s.len:
+  ## A literal, ``?`` or class: one character from each marked start. The
+  ## marked starts are all in `lo` .. `hi` and each is on the chain of
+  ## characters that `decode` gives from byte 0, so the walk begins at `lo`.
+  var i = lo
+  while i < s.len and i <= hi:
     let (rc, w) = decode(s, i)
     if cur[i] and charOk(t, s, opts, i, rc):
       nxt[i + w] = true
@@ -724,12 +777,16 @@ proc runTokens(
   let n = s.len
   var cur = init
   var nxt = newSeq[bool](n + 1)
+  var lo = 0
+  var hi = n
+  (lo, hi) = markedRange(cur, 0, n)
+  if lo < 0:
+    return newSeq[bool](n + 1)
   for t in toks:
-    for k in 0 .. n:
-      nxt[k] = false
+    zeroMem(addr nxt[0], n + 1)
     case t.kind
     of tkLit, tkAny, tkClass:
-      stepChar(t, s, opts, cur, nxt)
+      stepChar(t, s, opts, cur, nxt, lo, hi)
     of tkStar, tkDeepStar, tkGlobRest, tkGlobTail:
       stepStar(t, s, opts, cur, nxt)
     of tkGlobDirs:
@@ -737,12 +794,15 @@ proc runTokens(
     of tkExt:
       stepExt(t, s, opts, cur, nxt, memo)
     swap(cur, nxt)
-    var any = false
-    for k in 0 .. n:
-      if cur[k]:
-        any = true
-        break
-    if not any:
+    # a character token moves each mark by at most 4 bytes to the right
+    let top =
+      if t.kind in {tkLit, tkAny, tkClass}:
+        min(n, hi + 4)
+      else:
+        n
+    let bottom = if t.kind in {tkLit, tkAny, tkClass}: lo else: 0
+    (lo, hi) = markedRange(cur, bottom, top)
+    if lo < 0:
       return newSeq[bool](n + 1)
   cur
 
