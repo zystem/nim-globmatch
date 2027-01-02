@@ -469,4 +469,31 @@ suite "time":
     check cpuTime() - t0 < 5.0
       # well under 5 s in every build; the old code is far over it
 
+  test "many alternatives with groups that can start anywhere stay cheap":
+    # The input of the fuzz run of 2026-12-31 (tests/fuzz/crashes/
+    # groups-dense-alternatives-slow): byte 0 is the options, then the
+    # pattern, a 0 byte and the subject. The pattern has 400 alternatives, each
+    # a "!(...)" group followed by a "?(...)" group that can start at each
+    # of the 263 bytes of the subject. One match took 0.6 to 1.1 s under the
+    # sanitizers of the fuzz run, and one unit of the target makes five, so
+    # it passed the 5 s limit of the run; it takes about 0.25 s now. The bound
+    # below only catches a gross loss: the replay of the saved crashes by
+    # tools/fuzz.py, under the sanitizers, is the guard of the time.
+    let data = readFile(
+      currentSourcePath().parentDir / "fuzz" / "crashes" /
+        "groups-dense-alternatives-slow"
+    )
+    check data.len == 402
+    check (byte(data[0]) and 1) != 0
+    let sep = data.find('\0', 1)
+    check sep > 0
+    let pattern = data[1 ..< sep]
+    let subject = data[sep + 1 ..< data.len]
+    let t0 = cpuTime()
+    let g = compileGlob(pattern, {goMatchDot})
+    check not g.match(subject)
+    check not globMatch(pattern, subject, {goMatchDot})
+    check not globMatchList([pattern], subject, {goMatchDot})
+    check cpuTime() - t0 < 5.0
+
 junitFormatter.close()
