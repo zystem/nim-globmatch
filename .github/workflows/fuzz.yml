@@ -27,7 +27,7 @@ jobs:
   fuzz:
     permissions:
       contents: read
-    uses: zystem/ci/.github/workflows/fuzz-pr-libfuzzer.yml@5a16653eef6f69ffbe54e34341fe89508c799501 # v0.1.6
+    uses: zystem/ci/.github/workflows/fuzz-pr-libfuzzer.yml@bb65fd50059b8268489ecbe1dabde18222042cce # v0.1.8
     with:
       seconds: ${{ github.event_name == 'pull_request' && 120 || fromJSON(inputs.seconds) }}
       timeout-minutes: ${{ github.event_name == 'pull_request' && 40 || 240 }}
